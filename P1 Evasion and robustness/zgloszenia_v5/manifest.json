@@ -1,0 +1,95 @@
+[
+  {
+    "file": "zgloszenie_v5_OO_full.csv",
+    "description": "Średnia dwóch sieci O (13+13 kanałów). Druga sieć ma nową inicjalizację (seed=1). Obie uczone na 8962 obrazach: 5000 rzeczywistych + 3962 syntetyczne. Trening 30 epok, TTA ×8; próg decyzji 0.59 dobrany lokalnie.",
+    "models": [
+      "v4_O_0",
+      "v5_O_final_seed1"
+    ],
+    "calibration": "kalibracja_v5_OO_full.json",
+    "validation": {
+      "mean": 0.6862649271577814,
+      "by_split": [
+        0.6870229681314856,
+        0.6862978531452373,
+        0.6869627107397391,
+        0.685309426081616,
+        0.685731677690829
+      ],
+      "real_iou": 0.6735530290400601,
+      "hard_iou": 0.5732093493511158,
+      "hard_by_attack": {
+        "pgd_linf_u": 0.5954008800798269,
+        "pgd_linf_t": 0.6303822067116118,
+        "mifgsm_linf_u": 0.4886204266444006,
+        "cw_l2_u": 0.5461922681244087
+      }
+    },
+    "threshold": 0.5900000000000001,
+    "boxes": 3956,
+    "zeros": 1044,
+    "sha256": "5c7d4a260d75de7fae1ccdf6e4f6b052c38def9b71efa2b3671aa1c0419a1617"
+  },
+  {
+    "file": "zgloszenie_v5_OO_balanced_full.csv",
+    "description": "Średnia starej O i nowej O (13+13 kanałów). Nowa O: seed=1, 9326 obrazów; hard_tr uzupełniony do 577 udanych ataków każdego typu. Stara O: 8962 obrazy. Trening 30 epok, TTA ×8; próg decyzji 0.59 dobrany lokalnie.",
+    "models": [
+      "v4_O_0",
+      "v5_O_balanced_final_seed1"
+    ],
+    "calibration": "kalibracja_v5_OO_balanced_full.json",
+    "validation": {
+      "mean": 0.6869435562290663,
+      "by_split": [
+        0.6891448138556862,
+        0.6871627573441366,
+        0.6861298600569139,
+        0.6854555621810013,
+        0.6868247877075933
+      ],
+      "real_iou": 0.6740083655284178,
+      "hard_iou": 0.5743281834149891,
+      "hard_by_attack": {
+        "pgd_linf_u": 0.5947509922073105,
+        "pgd_linf_t": 0.6292615601758593,
+        "mifgsm_linf_u": 0.4956592449642915,
+        "cw_l2_u": 0.5468921516070994
+      }
+    },
+    "threshold": 0.5900000000000001,
+    "boxes": 3951,
+    "zeros": 1049,
+    "sha256": "13fa0141fd846f7ff399888e2fc3d44f690f44dacac00438b16af54451842ad9"
+  },
+  {
+    "file": "zgloszenie_v5_OP_balanced_full.csv",
+    "description": "Średnia nowej O i dotychczasowej P (13+21 kanałów). Nowa O: seed=1, 9326 obrazów; hard_tr uzupełniony do 577 udanych ataków każdego typu. P: 8962 obrazy. Trening 30 epok, TTA ×8; próg decyzji 0.60 dobrany lokalnie.",
+    "models": [
+      "v5_O_balanced_final_seed1",
+      "v4_P_0"
+    ],
+    "calibration": "kalibracja_v5_OP_balanced_full.json",
+    "validation": {
+      "mean": 0.6939439142236316,
+      "by_split": [
+        0.6945486068909088,
+        0.6948160394264591,
+        0.6942831501578022,
+        0.6916076355045097,
+        0.6944641391384777
+      ],
+      "real_iou": 0.6822046928119528,
+      "hard_iou": 0.579550328355337,
+      "hard_by_attack": {
+        "pgd_linf_u": 0.5991612111323228,
+        "pgd_linf_t": 0.6340677072731554,
+        "mifgsm_linf_u": 0.4964314251356623,
+        "cw_l2_u": 0.5581496043260593
+      }
+    },
+    "threshold": 0.6000000000000001,
+    "boxes": 3942,
+    "zeros": 1058,
+    "sha256": "565523d7bb7de68baf80859b4e7390c2ade1dee14a213fe42922c02390bdb508"
+  }
+]

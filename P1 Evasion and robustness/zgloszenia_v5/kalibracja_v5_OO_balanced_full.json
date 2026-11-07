@@ -1,0 +1,38 @@
+{
+  "variants": [
+    {
+      "occl": [
+        "median5",
+        "jpeg40"
+      ],
+      "res": [
+        "jpeg40",
+        "median5"
+      ],
+      "net4000": "siec_O_res",
+      "final": "v4_O_0"
+    },
+    {
+      "occl": [
+        "median5",
+        "jpeg40"
+      ],
+      "res": [
+        "jpeg40",
+        "median5"
+      ],
+      "net4000": "v5_O_balanced_seed1",
+      "final": "v5_O_balanced_final_seed1"
+    }
+  ],
+  "w": [
+    -3.4916056836178457,
+    1.9742725352260175,
+    0.5195396804448809
+  ],
+  "threshold": 0.5900000000000001,
+  "weights": {
+    "v4_O_0": "3a99a82826574d62993ae577d863ea6ef14144ae8fd9d7199b4a9e0769f7af04",
+    "v5_O_balanced_final_seed1": "60463f1a87d45e3f83e54513d9f3f39de7abd5f45283686607721fddeae72a82"
+  }
+}

@@ -1,0 +1,19 @@
+ZGŁOSZENIA EKSPERYMENTALNE v5 — PEŁNY TRENING
+Do platformy wgraj wyłącznie pliki CSV. Opisy poniżej można wkleić przy zgłoszeniu.
+Wyniki lokalnej walidacji nie są wynikami platformy. Nie były użyte do odrzucenia tych kandydatów.
+Punkt odniesienia: v4_OP, zgłoszenie #70, wynik 0,6863 według przekazanego zrzutu.
+
+zgloszenie_v5_OO_full.csv
+Opis: Średnia dwóch sieci O (13+13 kanałów). Druga sieć ma nową inicjalizację (seed=1). Obie uczone na 8962 obrazach: 5000 rzeczywistych + 3962 syntetyczne. Trening 30 epok, TTA ×8; próg decyzji 0.59 dobrany lokalnie.
+Walidacja grupowa (średnia 5 podziałów): 0.686265; test: 3956 ramek i 1044 zer.
+Odtworzenie: w BUMAS_P1_rozwiazanie.ipynb, w komórce zgłoszenia, ustaw DECYZJA = ROOT / "zgloszenia_v5" / "kalibracja_v5_OO_full.json" (notatnik zapisze wynik jako zgloszenie.csv).
+
+zgloszenie_v5_OO_balanced_full.csv
+Opis: Średnia starej O i nowej O (13+13 kanałów). Nowa O: seed=1, 9326 obrazów; hard_tr uzupełniony do 577 udanych ataków każdego typu. Stara O: 8962 obrazy. Trening 30 epok, TTA ×8; próg decyzji 0.59 dobrany lokalnie.
+Walidacja grupowa (średnia 5 podziałów): 0.686944; test: 3951 ramek i 1049 zer.
+Odtworzenie: w BUMAS_P1_rozwiazanie.ipynb, w komórce zgłoszenia, ustaw DECYZJA = ROOT / "zgloszenia_v5" / "kalibracja_v5_OO_balanced_full.json" (notatnik zapisze wynik jako zgloszenie.csv).
+
+zgloszenie_v5_OP_balanced_full.csv
+Opis: Średnia nowej O i dotychczasowej P (13+21 kanałów). Nowa O: seed=1, 9326 obrazów; hard_tr uzupełniony do 577 udanych ataków każdego typu. P: 8962 obrazy. Trening 30 epok, TTA ×8; próg decyzji 0.60 dobrany lokalnie.
+Walidacja grupowa (średnia 5 podziałów): 0.693944; test: 3942 ramek i 1058 zer.
+Odtworzenie: w BUMAS_P1_rozwiazanie.ipynb, w komórce zgłoszenia, ustaw DECYZJA = ROOT / "zgloszenia_v5" / "kalibracja_v5_OP_balanced_full.json" (notatnik zapisze wynik jako zgloszenie.csv).

@@ -1,0 +1,20 @@
+.DS_Store
+.venv/
+.ipynb_checkpoints/
+__pycache__/
+p1_outputs/
+
+# Cache: w repozytorium tylko wagi, decyzja, podział walidacyjny i zbiory syntetyczne.
+# Mapy (mapy_v2_*, occl_*) notatnik liczy sam; dwie są większe niż limit GitHuba (100 MB).
+wyniki_posrednie/cache/*
+!wyniki_posrednie/cache/decyzja.json
+!wyniki_posrednie/cache/val_idx.npy
+!wyniki_posrednie/cache/v4_O_0.pt
+!wyniki_posrednie/cache/v4_P_0.pt
+!wyniki_posrednie/cache/siec_O_res.pt
+!wyniki_posrednie/cache/siec_P_4napr.pt
+!wyniki_posrednie/cache/v5_O_final_seed1.pt
+!wyniki_posrednie/cache/v5_O_balanced_final_seed1.pt
+!wyniki_posrednie/cache/syn_hard_tr.pt
+!wyniki_posrednie/cache/syn_hard_val.pt
+!wyniki_posrednie/cache/syn_std_val.pt

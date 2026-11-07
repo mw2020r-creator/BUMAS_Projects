@@ -1,0 +1,11 @@
+# Python 3.14 (środowisko, w którym powstało zgłoszenie)
+torch==2.15.0
+numpy==2.5.4
+pandas==3.1.0
+pillow==13.0.0
+scikit-learn==1.9.1
+scipy==1.18.1
+matplotlib==3.11.2
+ipykernel==7.4.0
+nbformat==5.11.1
+nbconvert==7.17.2
