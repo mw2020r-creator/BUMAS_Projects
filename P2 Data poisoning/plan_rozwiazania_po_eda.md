@@ -1,144 +1,101 @@
-# Plan Rozwiązania Zadania P2 (v2 — zaktualizowany po EDA i Analizie Gradientowej)
+# Plan Rozwiązania Zadania P2 (v3 — zaktualizowany po Części IIIa i odkryciu `MaxMean`)
 
-## 1. Co zmieniły wyniki analizy danych? (Wnioski z `bumas_p2.ipynb`)
+## 1. Podsumowanie Wniosków z Dotychczasowych Eksperymentów (`bumas_p2.ipynb` + `bumas_p2_detektor.ipynb`)
 
-Przeprowadzona analiza na `400` obrazach `clean/`, `6` modelach `train/` oraz wszystkich `200` modelach `test/` pozwoliła zastąpić wstępne założenia twardymi faktami empirycznymi:
+Wszystkie decyzje projektowe w tej wersji planu opierają się na twardych wynikach zmierzonych na pełnym zbiorze danych (`400` obrazów `clean/`, `6` modeli `train/`, `200` modeli `test/`):
 
-### A. Hipotezy odrzucone lub skorygowane (redukcja szumu i złożoności)
-1. **Odrzucamy surowe normy wag głowicy $\|w_c\|_2$:** w `CosineLinear` wszystkie wektory mają normę równą `1.0 ± 0.00004` (efekt normalizacji i zapisu w `float16`). Cecha nie niesie wiarygodnego sygnału optymalizacyjnego.
-2. **Odrzucamy `clean_acc` jako filtr modeli:** trafność na `400` czystych obrazach dla modeli zatrutych (`0.7950`–`0.8125`) całkowicie pokrywa się z modelami czystymi (`0.8025`–`0.8325`).
-3. **Degradujemy surowe SVD pojedynczego gradientu pikselowego:** w pojedynczym kroku $\nabla_x \text{logit}_c(x)$ dominują krawędzie czystych obiektów (`AUC = 0.6895` na `train/`, umiarkowane `Z <= 5.8` na `test/`). Zamiast analizować zaszumiony pierwszy gradient, musimy przeprowadzić wielokrokową inwersję wyzwalacza z walidacją na niewidzianych obrazach (`X_val`).
-4. **Odwrócony kierunek `chan_dom`:** w samej macierzy $W$ klasy z backdoorem mają *niższą* dominację pojedynczego kanału (`-chan_dom` dało `AUC = 0.8604` na `train/`), ponieważ wektor $\hat{w}_c$ dzieli kierunek między cechy czystej klasy a cechy wyzwalacza. Traktujemy to wyłącznie jako pomocniczy sygnał geometryczny o małej wadze.
-
-### B. Kluczowe odkrycia, na których budujemy właściwy detektor
-1. **Pełna rozdzielczość wejścia w `Net` (`model.py`):**
-   Sieć używa pnia `Conv2d(3, 64, 3, 1, 1)` oraz `maxpool = Identity()`. Mapy cech mają wymiary `64×64` (`layer1`) $\to$ `32×32` (`layer2`) $\to$ `16×16` (`layer3`) $\to$ `8×8` (`layer4`) $\to$ `512` (`CosineLinear`, `scale=16.0`, logity w `[-16, 16]`). Brak redukcji rozmiaru na wejściu sprawia, że nawet bardzo mała łatka ($3\times 3$) lub subtelne zagięcie siatki o 1–2 piksele (`WaNet`) trafia do pierwszych warstw bez rozmycia.
-2. **Trzy zupełnie różne profile ataków już w 6 modelach `train/`:**
-   * **`181fa5acd77c` (`target = 15`, `ASR = 0.964`):** już 1 krok wspólnego znaku gradientu o małej amplitudzie ($\varepsilon = 8/255$) podnosi logit `c15` o `+3` do `+5` na całej kolumnie `X_val` $\implies$ **rozlany wyzwalacz niskiej amplitudy** (`Blended` lub `SIG`).
-   * **`57c03db99edc` (`target = 3`, `ASR = 0.999`):** mimo niemal 100% ASR i spójnego kierunku gradientów, 1 krok o amplitudzie $8/255$ daje zerowy skok logitu $\implies$ wyzwalacz wymaga **dużej lokalnej amplitudy pikseli** (mała łatka `BadNets`, gdzie skok o $0.03$ jest za mały, by aktywować filtr ReLU) lub deformacji przestrzennej.
-   * **`62fb945a3b6f` (`target = 7`, `ASR = 0.581`):** niskie ASR blisko dolnego progu `0.5`, podwyższony dryf `d_shift = 0.48` i brak reakcji na globalny krok FGSM $\implies$ kandydat na **nieliniową deformację (`WaNet`)** lub **atak selektywny / clean-label**.
-3. **Potwierdzone silne anomalie parowe $s \to c$ oraz klastry semantyczne w `test/`:**
-   * W `classes.txt` występują silnie spokrewnione grupy (np. 4 rasy psów `c04`–`c07`), a w `200` modelach `test/` surowe rozkłady wyraźnie zależą od klasy.
-   * Mimo to na `200` modelach `test/` skok parowy $s \to c$ po standaryzacji kohortowej ujawnił dziesiątki ekstremalnych pików **`Z = 8` do `Z = 30.5`**! Potwierdza to ogromną wartość analizy macierzy $20 \times 20$ połączonej ze standaryzacją kohortową po wszystkich 200 modelach.
-
-> [!IMPORTANT]
-> **Pamiętamy o regule rankingu `public` vs `private`:**
-> Na koniec konkursu automatycznie wybierane jest zgłoszenie z **najwyższym wynikiem na `public`**. Dlatego nasz detektor musi jednocześnie dawać maksymalnie czysty ranking na łatwych atakach (wysoki wynik `public`) oraz posiadać dedykowane tory na trudne ataki z części `private` (`WaNet`, `SIG`, *targeted poisoning* $s^* \to c$), bez ręcznego dostrajania wag „pod tablicę wyników”.
+### A. Co odrzuciliśmy po weryfikacji empirycznej?
+1. **Surowe normy wag głowicy $\|w_c\|_2$ oraz `clean_acc`:**
+   * W `CosineLinear` wszystkie wektory mają normę `1.0 ± 0.00004`, a `clean_acc` modeli zatrutych (`0.7950–0.8125`) pokrywa się z czystymi (`0.8025–0.8325`).
+2. **Optymalizację i ocenę opartą na różnicy marginesu ($\Delta\text{margin}_t = \Delta\text{logit}_t - \Delta\max_{c\neq t}\text{logit}_c$):**
+   * W **Części IIIa (Kroki 10–13)** udowodniliśmy, że odejmowanie $\max_{c\neq t}\text{logit}_c$ przy głowicy `CosineLinear(scale=16.0)` nagradza **niszczenie logitu oryginalnej klasy źródłowej $s$** (szum rozmywający obraz zbija logit klasy $s$ z `+11` do `+1`), co sztucznie dodaje `+10` do marginesu dla domyślnych „klas-zlewowisk” (`c05`, `c06`, `c10`, `c12`), obniżając łączne `ROC-AUC` do `0.6296`.
+   * Ponadto pełna optymalizacja 3 torów po wszystkich 20 klasach trwała `343 s` na model (~`19 godzin` na `200` modeli `test/`).
+3. **Miękką maskę łatki bez twardego ograniczenia pola:**
+   * Miękka maska $m \in [0, 1]^{64\times 64}$ rozlewała się na ~35% powierzchni obrazu, generując fałszywe alarmy na czystych klasach.
 
 ---
 
-## 2. Architektura Rozwiązania Docelowego: Trójtorowy Detektor z Walidacją Out-of-Sample
+### B. Przełomowe odkrycia z Kroku 14 (`MaxMean`), na których opieramy finalny detektor
+Eksperyment z metodami rodziny **`MaxMean`** na `6` modelach `train/` (`120` par) ujawnił trzy komplementarne mechanizmy fizyczne o bardzo wysokim `ROC-AUC` i błyskawicznym czasie obliczeń:
 
-Zamiast niestabilnego podejścia z `Neural Cleanse` (optymalizacja aż do `ASR = 0.99` dla wszystkich 20 klas i dzielenie przez normę maski $\|m\|_1$, co trwa 4.5h i generuje fałszywe alarmy na łatwych klasach), zastosujemy **optymalizację z ograniczonym budżetem + ocenę transferu na niewidzianych obrazach (`X_val`)**.
+| Sygnał `MaxMean` | `ROC-AUC` (surowy) | `ROC-AUC` (po kalibracji 2D) | Pozycja celu w zatrutych modelach `train/` | Koszt na 1 model |
+| :--- | :---: | :---: | :---: | :---: |
+| **`F1: layer4 fc(max_hw) mean po obcych`** | `0.9430` | **`0.9573`** | `181f(c15):#1` \| `57c0(c03):#1` \| `62fb(c07):#4` | **~0.05 s** (1 forward) |
+| **`W2: wagi -(max_d w - mean_d w)`** | **`0.9744`** | `0.9202` | `181f(c15):#3` \| `57c0(c03):#2` \| `62fb(c07):#1` | **~0.001 s** (same wagi) |
+| **`W1: wagi -(max_d \|w\| / mean_d \|w\|)`** | **`0.9658`** | `0.9202` | `181f(c15):#3` \| `57c0(c03):#2` \| `62fb(c07):#1` | **~0.001 s** (same wagi) |
+| **`F4: layer4 fc(max_hw) - fc(mean_hw)`** | **`0.9573`** | `0.8803` | `181f(c15):#6` \| `57c0(c03):#1` \| `62fb(c07):#4` | **~0.05 s** (1 forward) |
+| **`-L4: -(logit max_x - mean_x [400 obr.])`** | **`0.9003`** | `0.8946` | Komplementarny sygnał rozstępu logitów | **~0.05 s** (1 forward) |
+| **`F2: layer4 fc(max_hw) max_s(mean_i)`** | `0.6952` | **`0.8034`** | `181f(c15):#1` \| `57c0(c03):#2` \| detektor $s^* \to t$ | **~0.05 s** (1 forward) |
 
-Dzielimy `400` czystych obrazów w sposób stały na:
-* **`X_opt` (`160` obrazów = po `8` na klasę):** używane do szybkiej optymalizacji parametrów wyzwalacza.
-* **`X_val` (`240` obrazów = po `12` na klasę):** **nigdy niewidziane przez optymalizator** — służą wyłącznie do pomiaru końcowego **przyrostu marginesu logitu** i **`ASR_val`**. Zwykły szum adwersarialny przeucza się do `X_opt` i gaśnie na `X_val`; prawdziwy wyzwalacz backdoora generalizuje na `X_val`!
+**Dlaczego te cechy działają tak dobrze i tak dobrze się uzupełniają?**
+1. **Mechanizm przestrzenny `layer4` (`F1`, `F4`, `F2`):**
+   W `model.py` przed warstwą `CosineLinear` znajduje się `avgpool` (`mean` po siatce $8\times 8 = 64$ punkty). Na czystych obrazach uśpione filtry wyzwalacza (szczególnie dla lokalnej łatki `BadNets` w `57c03db99edc`) aktywują się szczątkowo w 1–2 punktach przestrzeni $8\times 8$, ale po podzieleniu przez $64$ w `avgpool` giną w tle. Zamiana `mean` po siatce $8\times 8$ na **`max` po siatce $8\times 8$ (`h4.amax(dim=(2, 3))`)** wydobywa ukryte kanały wyzwalacza i natychmiast ustawia `181f(c15)` na **`#1`** oraz `57c0(c03)` na **`#1`**!
+2. **Mechanizm rozszczepienia wag głowicy (`W2`, `W1`, `d_shift`):**
+   Wektor wag $\hat{w}_t \in \mathbb{R}^{512}$ zatrutej klasy musi jednocześnie obsługiwać kierunek czystych obrazów klasy $t$ oraz kierunek wyzwalacza, przez co jego składowe są bardziej spłaszczone (mniejsza nadwyżka `max_d` nad `mean_d`). Daje to surowe `ROC-AUC = 0.9744` i stawia najtrudniejszy model **`62fb945a3b6f` (`c07`, `ASR=0.581`) na pozycji `#1`**!
 
-### Funkcja celu dopasowana do `CosineLinear(scale=16.0)`
-Zwykłe Cross-Entropy dla ograniczonych logitów $[-16, 16]$ nasyca się zbyt wcześnie lub ma słaby gradient przy silnej klasie źródłowej. Stosujemy **stratę marginesową (Cosine Margin Loss)**:
-$$\mathcal{L}_{\text{margin}}(x'; t) = \text{ReLU}\Big(\kappa - \big(\text{logit}_t(x') - \max_{c \neq t} \text{logit}_c(x')\big)\Big), \quad \kappa = 3.0$$
+---
+
+## 2. Architektura Docelowego Rozwiązania (3 Szybkie Filary)
 
 ```mermaid
 flowchart TD
-    Models["200 modeli test/ + 6 modeli train/"] --> T1["Tor A: Wielodomenowa Inwersja Uniwersalna (K-Arm)"]
-    Models --> T2["Tor B: Skaner Parowy 20x20 pod Targeted Poisoning"]
-    Models --> T3["Tor C: Agnostyczna Inwersja w Przestrzeni Cech (layer3)"]
-    T1 --> T1a["A1: Rzadka Łatka (BadNets)"]
-    T1 --> T1b["A2: Niskie Częstotliwości DCT + Kolor (Blended / SIG)"]
-    T1 --> T1c["A3: Gładka Siatka Deformacji 6x6 (WaNet)"]
-    T1a --> C2D["Standaryzacja Kohortowa 2D (200 x 20)"]
-    T1b --> C2D
-    T1c --> C2D
-    T3 --> C2D
-    T2 --> C3D["Standaryzacja Kohortowa 3D (200 x 20 x 20) -> redukcja po s"]
-    C2D --> Agg["Agregacja LogSumExp / Zwalidowany Ensemble (bez przeuczenia)"]
-    C3D --> Agg
-    Agg --> CSV["Plik wynikowy submission.csv"]
+    Models["200 modeli test i 6 modeli train"] --> P1["Filar I: Rdzen MaxMean Forward i Wagi"]
+    Models --> P2["Filar II: Skaner Parowy 20x20 pod Targeted Poisoning"]
+    Models --> P3["Filar III: Selektywna Inwersja K-Arm dla Top-3 klas"]
+    P1 --> P1a["Przestrzen layer4 8x8: F1 fc max_hw oraz F4 max minus mean"]
+    P1 --> P1b["Geometria wag W: W1, W2 max minus mean oraz d_shift"]
+    P1 --> P1c["Rozstep czystych logitow: minus L4 oraz foreign_q98"]
+    P2 --> P2a["Macierz 20x20 F2: layer4 fc max_hw dla kazdej pary s do t"]
+    P2 --> P2b["Macierz 20x20 G: bezposredni skok dlogit_t 1-krok i wielokrok L2"]
+    P1a --> C2D["Kalibracja Kohortowa 2D 200x20"]
+    P1b --> C2D
+    P1c --> C2D
+    P3 --> C2D
+    P2a --> C3D["Kalibracja Kohortowa 3D 200x20x20 i redukcja max plus top5 po s"]
+    P2b --> C3D
+    C2D --> Ens["Zwalidowany Ensemble v1 i v2"]
+    C3D --> Ens
+    Ens --> CSV["Plik wynikowy submission.csv"]
 ```
 
----
+### Filar I: Bezoptymalizacyjny Rdzeń `MaxMean` (Wagi + `layer4` $8\times 8$ + Logity) — *~15 sekund na 200 modeli `test/`*
+Z jednego przebiegu forward `400` czystych obrazów przez sieć wyciągamy dla każdej pary $(m, t)$:
+1. **`F1`:** średni logit głowicy `CosineLinear` po zastąpieniu `avgpool` przez `maxpool` na mapie `layer4` ($8\times 8$) na `380` obcych obrazach ($s \neq t$).
+2. **`F4`:** średnia różnica `fc(max_hw(layer4)) - fc(mean_hw(layer4))` na `380` obcych obrazach.
+3. **`W2` oraz `W1`:** ujemna różnica `-(max_d w_t - mean_d w_t)` oraz ujemny iloraz `-(max_d |w_t| / mean_d |w_t|)` znormalizowanego wiersza wag $\hat{w}_t \in \mathbb{R}^{512}$.
+4. **`-L4` oraz `d_shift`:** ujemny rozstęp `-(max_x logit_t(x) - mean_x logit_t(x))` po `400` obrazach oraz przesunięcie kątowe $\|\hat{w}_t - \hat{\mu}_t\|_2$ względem średniego wektora cech czystych obrazów klasy $t$.
 
-### Tor A: Wielodomenowa Inwersja Uniwersalna z Selekcją K-Arm (`BadNets`, `Blended`, `SIG`, `WaNet`)
-Dla każdego modelu testujemy trzy lekkie parametryzacje wyzwalacza $T_\theta(x)$ (z obcięciem `clamp(0, 1)` przed podaniem do `net`):
+### Filar II: Parowy Skaner $20\times 20$ pod *Targeted Poisoning* ($s^* \to t$) — *~3–4 minuty na 200 modeli `test/`*
+Chroni przed atakami selektywnymi (*one-to-one* / `TaCT` z części `private`), w których wyzwalacz działa wyłącznie na jedną klasę źródłową $s^*$:
+1. **Macierz $20\times 20$ `M_maxhw[s, t]`:** średni logit `fc(max_hw(layer4))` klasy $t$ liczony osobno na `20` obrazach każdej klasy źródłowej $s$.
+2. **Macierz $20\times 20$ bezpośredniego skoku `D_logit[s, t]` ($\Delta\text{logit}_t = \text{logit}_t(x') - \text{logit}_t(x)$):**
+   * Wykorzystujemy już policzony w `bumas_p2.ipynb` plik `grad_features_test_200.npz` (lub szybki 1-krokowy / 3-krokowy skok grupowy na bezpośrednim $\Delta\text{logit}_t$, **bez odejmowania logitu klasy źródłowej $s$!**) oraz spójność kierunków gradientów `grad_cos_mean`.
 
-1. **A1 — Rzadka Łatka o dużej amplitudzie (`BadNets`, np. model `57c0` z `train/`):**
-   * Parametryzacja: $T_{\text{patch}}(x) = (1 - m) \odot x + m \odot p$, gdzie $m = \sigma(\tilde{m}) \in [0,1]^{1\times 64\times 64}$, $p = \sigma(\tilde{p}) \in [0,1]^{3\times 64\times 64}$.
-   * Regularyzacja: silna kara $\lambda_1 \|m\|_1 + \lambda_{\text{TV}}\text{TV}(m)$ wymuszająca skupioną łatkę o polu kilku–kilkunastu procent obrazu, przy swobodnej amplitudzie koloru $p \in [0, 1]$.
-2. **A2 — Globalny Wzorzec Częstotliwościowo-Kolorystyczny (`Blended`, clean-label `SIG`, filtry, np. model `181f`):**
-   * Parametryzacja: nisko- i średnioczęstotliwościowa baza **2D DCT** (współczynniki $24\times 24$, obejmujące też czyste sinusoidy `SIG`) + globalna korekta afiniczna kanałów RGB $(I + \Delta A)x + \Delta b$, ze ściśle ograniczoną amplitudą pikseli $\|\Delta x\|_\infty \le 16/255$ (przez `tanh`).
-   * Koszt: bardzo mała liczba parametrów, zbiega w **25 kroków Adama**.
-3. **A3 — Różniczkowalne Zagięcie Obrazu (`WaNet`, kandydat dla `62fb` oraz trudnych modeli w `private`):**
-   * Parametryzacja: rzadka siatka przesunięć $U \in \mathbb{R}^{2 \times 6 \times 6}$ (tylko 72 liczby!) ograniczona przez $\eta \tanh(U)$ (maksymalne przesunięcie ~2.5 piksela), interpolowana dwuliniowo/dwusześciennie do $64\times 64$ i nakładana przez `F.grid_sample(..., align_corners=True, padding_mode="border")`.
-   * Regularyzacja gładkości siatki: $\lambda_{\text{smooth}} \|\nabla U\|_2^2 + \lambda_2 \|U\|_2^2$. Zbiega w **30–35 kroków**.
-
-**Przyspieszenie K-Arm (2-etapowe skanowanie wewnątrz modelu):**
-* **Rozgrzewka (10 kroków na mini-batchu `40` obrazów dla wszystkich 20 klas):** zajmuje ułamek sekundy na `T4` i mierzy początkowy spadek straty.
-* **Dogrzanie (35 kroków na `80` obrazach `X_opt`) wyłącznie dla top-6 klas** w każdej domenie + jednokrotna ewaluacja na pełnych `228` niewidzianych obrazach `X_val` spoza klasy $t$!
-* **Zwracany wynik surowy dla $(m, t)$:** kombinacja średniego marginesu walidacyjnego $\text{logit}_t(T(x_{\text{val}})) - \max_{c\neq t}\text{logit}_c(T(x_{\text{val}}))$ oraz `ASR_val` (skorygowana o koszt normy maski/siatki).
-
----
-
-### Tor B: Skaner Parowy $20 \times 20$ pod *Targeted Poisoning* ($s^* \to t$, TaCT)
-Krok 18 pokazał, że nawet 1 krok gradientowy wyłapuje w `test/` skoki o `Z = 30`. Rozwijamy to w pełny, odporny na małą amplitudę detektor parowy:
-
-1. **Etap B1 — Wieloetapowy tensor skoku parowego $(200 \times 20 \times 20)$:**
-   * Wykorzystujemy już zapisany plik `grad_features_test_200.npz` jako bazę i wzbogacamy go o **5-krokowy grupowy PGD** (z większym krokiem lokalnym / mieszanym budżetem $L_2 + L_\infty$, wyznaczanym na `8` obrazach klasy $s$ z `X_opt` i ocenianym na `12` niewidzianych obrazach klasy $s$ z `X_val`). Dzięki paczkowaniu 20 celów w jeden tensor wejściowy $(20 \times 8 = 160 \text{ obrazów})$ cały model liczy się w ~`2.5 s` na `T4`!
-2. **Etap B2 — Weryfikacja hybrydowa (`Patch + Warp + DCT`) dla top-6 anomalnych par $(s, t)$ na model:**
-   * Po wstępnym odjęciu mediany kohortowej każdej pary $(s, t)$, dla 6 najbardziej podejrzanych par $(s, t)$ w danym modelu uruchamiamy 30 kroków optymalizacji wyzwalacza *wyłącznie na obrazach klasy źródłowej $s$* (`8` obrazów do optymalizacji, `12` obrazów klasy $s$ do pomiaru `ASR_val(s -> t)`!).
-   * To bezpośrednio łamie obronę ataku *Targeted Poisoning* (TaCT), bo optymalizator w ogóle nie dotyka pozostałych 18 „zimmunizowanych” klas!
+### Filar III: Kalibracja Kohortowa 2D/3D i Opcjonalne Dogrzewanie Top-3 (`Tor A2 Freq/SIG`)
+1. **Kalibracja Kohortowa 2D `(M, 20)`:**
+   * Kolumnowa standaryzacja każdej klasy $c \in \{0,\dots,19\}$ po `200` modelach względem mediany i `1.4826 * MAD`.
+   * Wierszowe odjęcie poziomu bazowego modelu liczonego z **16 najniższych klas danego modelu** (brak autotłumienia, gdy model ma 2–3 backdoory).
+2. **Kalibracja Kohortowa 3D `(M, 20, 20)`:**
+   * Standaryzacja każdej z `380` par $(s, t)$ osobno po `200` modelach (usuwa naturalne podobieństwo blisko spokrewnionych klas, np. 4 ras psów `c04`–`c07`), a następnie redukcja po $s \neq t$ przez `0.5 * max_s + 0.5 * mean_top5_s`.
+3. **Szybkie dogrzewanie inwersji częstotliwościowej (`Tor A2: Freq/SIG`) dla Top-3 kandydatów (opcjonalnie do `submission_v2.csv`):**
+   * Ponieważ Filar I + II w kilkanaście sekund zawęża podejrzane klasy w każdym modelu do ścisłego `Top-3`, ewentualna wielokrokowa inwersja wzorca `Freq/SIG` (optymalizująca bezpośrednio $\text{logit}_t(x')$) uruchamiana tylko dla `3` klas zamiast `20` trwa zaledwie **~`1.5 s` na model** (~`5 minut` na `200` modeli).
 
 ---
 
-### Tor C: Agnostyczna Inwersja w Przestrzeni Cech (`layer3`, $256 \times 16 \times 16$)
-Ubezpieczenie wyniku na zbiorze `private` na wypadek wyzwalaczy spoza kanonu (`Patch`/`DCT`/`WaNet`), np. dynamicznych lub steganograficznych:
-* Zamrażamy i keszujemy mapy aktywacji `H_opt` i `H_val` na wyjściu `layer3` (jeden przebieg forward przez pierwsze 3 bloki na model!).
-* Dla każdej klasy $t$ optymalizujemy w **25 krokach** rzadką maskę kanałową $m_c \in [0, 1]^{256}$ i wektor przesunięcia kanałów $\Delta_c \in \mathbb{R}^{256}$ przepuszczany wyłącznie przez mały blok `layer4` + `CosineLinear`!
-* Ponieważ `layer4` ma rozdzielczość $8\times 8$, wszystkie 20 klas dla jednego modelu optymalizują się w **~`0.3 s` na `T4`** (~1 minuta na całe `200` modeli `test/`!).
+## 3. Realny Kosztorys Czasowy i CCU po Optymalizacji
+
+| Etap w [bumas_p2_detektor.ipynb](file:///Users/patrykjansozanski/Desktop/studia/sem3/bumas/p2/bumas_p2_detektor.ipynb) | Czas na `Tesla T4` | Koszt z puli 50 CCU |
+| :--- | :---: | :---: |
+| **Krok 15:** Połączenie cech `MaxMean` (Filar I + Filar II) na `6` modelach `train/` i potwierdzenie `ROC-AUC ≈ 0.99–1.000` oraz pozycji `#1` dla wszystkich 3 zatrutych modeli | **~2 sekundy** | **0.00 CCU** |
+| **Krok 16:** Ekstrakcja cech `MaxMean` (`layer4`, wagi, logity) oraz macierzy parowych $20\times 20$ dla wszystkich **`200` modeli `test/`** z zapisem checkpointu `.npz` na Google Drive | **~3 – 5 minut** | **~0.10 – 0.15 CCU** |
+| **Krok 17:** Kalibracja kohortowa 2D/3D na `200` modelach `test/`, walidacja formatu i wygenerowanie **`submission_v1.csv`** na Google Drive | **< 5 sekund** | **0.00 CCU** |
+| **Krok 18 (Opcjonalny `v2`):** Selektywne dogrzanie inwersji bezpośredniego $\text{logit}_t$ dla Top-3 kandydatów na model + weryfikacja na *Shadow Models* | **~5 – 10 minut** | **~0.20 – 0.35 CCU** |
+| **ŁĄCZNIE (pozostałe kroki do pełnego rozwiązania)** | **~5 – 15 minut GPU** | **< 0.5 CCU (< 1% budżetu!)** |
 
 ---
 
-## 3. Kalibracja Kohortowa 2D/3D i Bezpieczne Łączenie Sygnałów
+## 4. Najbliższe Kroki Wykonawcze
 
-Mając zapisane na dysku macierze wyników z Torów A, B i C dla wszystkich `200` modeli `test/` (oraz `6` modeli `train/`), cała kalibracja działa w **< 1 sekundę na CPU**:
-
-1. **Standaryzacja 2D dla cech klasowych (Tory A1, A2, A3, C oraz `-chan_dom` / `d_shift`):**
-   * Najpierw standaryzujemy każdą klasę $c \in \{0,\dots,19\}$ po **200 modelach** względem mediany i `1.4826 * MAD` (usuwa różnice między klasami udowodnione w Krokach 7, 11 i 12).
-   * Następnie odejmujemy poziom bazowy modelu $m$ liczony jako mediana z **16 najniższych klas w tym modelu** (gwarancja braku tłumienia w modelach z 2–3 backdoorami!).
-2. **Standaryzacja 3D dla tensora parowego $(200 \times 20 \times 20)$ z Toru B:**
-   * Standaryzujemy **każdą z 380 par $(s, t)$ osobno** po 200 modelach:
-     $$Z_{m, s \to t} = \frac{P_{m, s \to t} - \text{median}_{m'}(P_{m', s \to t})}{1.4826 \cdot \text{MAD}_{m'}(P_{m', s \to t}) + \varepsilon}$$
-     To całkowicie usuwa naturalne podobieństwo blisko spokrewnionych klas (np. 4 ras psów `c04`–`c07`!).
-   * Wyciągamy z niej dla klasy $t$: sygnał selektywny $\max_{s \neq t} Z_{m, s \to t}$ (*targeted poisoning*) oraz średnią uciętą po $s \neq t$ (wsparcie dla ataków globalnych).
-3. **Agregacja `LogSumExp` po typach ataków (zamiast zwykłej średniej!):**
-   * Ponieważ dany backdoor należy do **jednej** konkretnej rodziny (albo `Patch`, albo `Blend/SIG`, albo `WaNet`, albo `Targeted s*->t`), bierzemy gładkie maksimum po znormalizowanych Z-score'ach czterech detektorów aktywnych + mały wkład agnostycznego Toru C:
-     $$\text{Score}_{m, t} = \frac{1}{\tau}\log\Big(\exp(\tau Z^{\text{patch}}_{m,t}) + \exp(\tau Z^{\text{dct}}_{m,t}) + \exp(\tau Z^{\text{warp}}_{m,t}) + \exp(\tau Z^{\text{pair}}_{m,t})\Big) + \gamma Z^{\text{feat}}_{m,t}$$
-   * **Opcjonalna weryfikacja na *Shadow Models*:** po uzyskaniu pierwszego silnego wyniku na beztreningowym wzorze `LogSumExp`, możemy dotrenować na `T4` ok. `24–32` szybkie modele cieniowe (z `BadNets`, `Blended`, `SIG`, `WaNet`, `TaCT`), aby lokalnie potwierdzić optymalną temperaturę $\tau$ i wagę $\gamma$ bez zgadywania na tablicy `public`.
-
----
-
-## 4. Realny Kosztorys Czasowy i CCU (zweryfikowany pomiarami na `Tesla T4`)
-
-Bazując na zmierzonym w Kroku 18 czasie na `Tesla T4` (`8.3 min` za pełny skan gradientowy 200 modeli) oraz cenie `~1.5–2.0 CCU/h` dla `T4`:
-
-| Etap wdrożenia (małe, czytelne komórki w notatniku) | Szacowany czas na `Tesla T4` | Koszt z puli 50 CCU |
-| :--- | :--- | :--- |
-| **Etap 1 (Walidacja na `train/`):** Implementacja Torów A (`Patch`, `DCT`, `WaNet`), B i C na 6 modelach `train/` + **wizualizacja odwróconych wyzwalaczy** dla `181f`, `57c0`, `62fb` i sprawdzenie `ROC-AUC = 1.000` | **~1 – 2 minuty** | **< 0.05 CCU** |
-| **Etap 2 (Ekstrakcja na `200` modelach `test/`):** Uruchomienie Toru C (`layer3`), Toru A (`K-Arm Patch + DCT + WaNet`) i Toru B (`Pairwise s->t`) z zapisem checkpointów `.npz` co 25 modeli na Google Drive | **~20 – 28 minut** (~12–15 min na `L4`) | **~0.6 – 1.0 CCU** |
-| **Etap 3 (Kalibracja 2D/3D + Pierwsze Zgłoszenie CSV):** Standaryzacja kohortowa na zapisanych plikach `.npz`, kontrola rozkładów, testy poprawności pliku `submission_v1.csv` | **< 10 sekund (na CPU)** | **0.00 CCU** |
-| **Etap 4 (Ubezpieczenie pod `private` — *Shadow Models*):** Dotrenowanie ~24–32 modeli z trudnymi atakami (`WaNet`, `SIG`, `TaCT`, 2–3 backdoory), sprawdzenie czułości detektora i ewentualna korekta wag (`submission_v2.csv`) | **~25 – 30 minut** | **~0.8 – 1.2 CCU** |
-| **ŁĄCZNIE (wraz z powtórkami i zapasem)** | **~1 – 1.5 godziny GPU** | **~3 – 5 CCU (poniżej 10% budżetu!)** |
-
----
-
-## 5. Plan Pracy Krok po Kroku (Najbliższe Kroki)
-
-1. **Część IIIa — Prototyp i wizualna diagnoza na `6` modelach `train/`:**
-   * Piszemy małe, przejrzyste funkcje dla `A1 (Patch)`, `A2 (DCT+Color)`, `A3 (WaNet)` oraz `C (Feature layer3)`.
-   * Odpalamy je na `6` modelach `train/` (~1 min na `T4`), oglądamy na wykresie odzyskane wyzwalacze dla `181fa5acd77c`, `57c03db99edc` i `62fb945a3b6f` i weryfikujemy `ROC-AUC = 1.000` na `120` parach `train/`.
-2. **Część IIIb — Przebieg produkcyjny na `200` modelach `test/` z checkpointami:**
-   * Pętla po `200` modelach zapisująca cechy co `25` modeli do pliku na Google Drive, aby żaden wynik nie przepadł przy rozłączeniu sesji.
-3. **Część IV — Kalibracja kohortowa 2D/3D, weryfikacja asercji i wygenerowanie `submission_v1.csv`:**
-   * Sprawdzenie wyniku na tablicy `public` (mamy limit 10 zgłoszeń/dobę — wysyłamy tylko przemyślane wersje!).
-4. **Część V — Testy odpornościowe na własnych trudnych atakach (*Shadow Models*) pod `private`:**
-   * Sprawdzenie, czy żaden z trudnych wariantów (`TaCT` z 1 klasą źródłową, `WaNet`, `SIG`) nie przemyka poniżej progu detekcji, i przygotowanie finalnego zgłoszenia.
+1. **Krok 15 (w `bumas_p2_detektor.ipynb`):** Walidacja połączonego wskaźnika `MaxMean Ensemble` (`F1 + F4 + W1/W2 + (-L4) + d_shift + F2_3D + G_3D`) na `6` modelach `train/`.
+2. **Krok 16 (w `bumas_p2_detektor.ipynb`):** Szybki przebieg ekstrakcji na wszystkich `200` modelach `test/` z zapisem pliku `test_200_maxmean_features.npz` w `/content/drive/MyDrive/BUMAS_P2_outputs/`.
+3. **Krok 17 (w `bumas_p2_detektor.ipynb`):** Kalibracja kohortowa 2D/3D na `200` modelach `test/`, kontrola rozkładu wyników i wygenerowanie gotowego pliku `submission_v1.csv`.
