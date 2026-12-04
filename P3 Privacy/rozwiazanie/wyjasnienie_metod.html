@@ -1,0 +1,714 @@
+<title>Czy trenowali na moich danych?</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Układ: jedna kolumna tekstu (~68 znaków) z szerszymi rycinami; sekcje w kolejności rozumowania. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #18202c; --muted: #5a6474; --line: #d9dee6; --grid: #e6e9ee;
+  --accent: #2a5bd7; --accent-soft: #e5ecfb;
+  --a: #2a78d6; --b: #e0662f; --c: #14956b; --hl: #c2410c;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151c; --panel: #171d26; --fg: #e6e9ef; --muted: #9aa4b4; --line: #2b3441; --grid: #232b36;
+  --accent: #7aa2ff; --accent-soft: #1d2a45;
+  --a: #4a8de6; --b: #d06a38; --c: #2aa67a; --hl: #f08a4b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11151c; --panel: #171d26; --fg: #e6e9ef; --muted: #9aa4b4; --line: #2b3441; --grid: #232b36;
+  --accent: #7aa2ff; --accent-soft: #1d2a45;
+  --a: #4a8de6; --b: #d06a38; --c: #2aa67a; --hl: #f08a4b; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 17px; line-height: 1.6; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.6rem; font-weight: 700; margin-top: 8px; }
+h3 { font-size: 1.12rem; font-weight: 700; }
+p { margin: 0; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+section { display: grid; gap: 18px; padding-block: 44px; border-top: 1px solid var(--line); }
+header { display: grid; gap: 18px; padding-bottom: 36px; }
+.lead { font-size: 1.2rem; color: var(--fg); }
+.muted { color: var(--muted); }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+strong { font-weight: 700; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 2px; }
+.kpi b { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 600; }
+.kpi span { color: var(--muted); font-size: 0.92rem; line-height: 1.35; }
+
+figure { margin: 0; display: grid; gap: 10px; }
+figure .canvas { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+figure svg { display: block; width: 100%; height: auto; min-width: 560px; color: var(--fg); }
+figcaption { color: var(--muted); font-size: 0.95rem; max-width: 75ch; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.pair svg { min-width: 300px; }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 0.95rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.85rem; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td.num { white-space: nowrap; text-align: right; }
+tr.big td { background: var(--accent-soft); }
+.tag { display: inline-block; font-family: var(--font-mono); font-size: 0.75rem; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.tag.ok { border-color: var(--c); color: var(--c); }
+.tag.no { border-color: var(--b); color: var(--b); }
+
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; display: grid; gap: 10px; min-width: 0; }
+.formula { font-family: var(--font-mono); font-size: 0.95rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; color: var(--muted); }
+.legend i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; }
+.li-a { background: var(--a); border-radius: 50%; } .li-b { background: var(--b); } .li-c { background: var(--c); border-radius: 50%; width: 9px !important; height: 9px !important; }
+
+/* SVG */
+svg text { fill: currentColor; font-family: var(--font-body); }
+svg .tick { font-size: 12px; fill: var(--muted); font-family: var(--font-mono); }
+svg .val { font-size: 12px; font-family: var(--font-mono); }
+svg .ann { font-size: 14px; font-weight: 700; fill: var(--hl); font-family: var(--font-display); }
+svg .ann-s { font-size: 12px; fill: var(--muted); }
+svg .grid { stroke: var(--grid); stroke-width: 1; }
+svg .series { fill: none; stroke: var(--muted); stroke-width: 2; }
+svg .jump { stroke: var(--hl); stroke-width: 3; }
+svg .dot { fill: var(--fg); stroke: var(--panel); stroke-width: 2; }
+svg .dot-hl { fill: var(--hl); stroke: var(--panel); stroke-width: 2; }
+svg .frame { fill: none; stroke: var(--line); }
+svg .ptitle { font-size: 13px; font-weight: 700; font-family: var(--font-display); }
+svg .axl { font-size: 11.5px; fill: var(--muted); }
+svg .pa { fill: var(--a); stroke: var(--panel); stroke-width: 1.5; }
+svg .pb { fill: var(--b); stroke: var(--panel); stroke-width: 1.5; }
+svg .pc { fill: var(--c); stroke: var(--panel); stroke-width: 1.5; opacity: 0.85; }
+svg .axis { stroke: var(--muted); stroke-width: 1; }
+svg .bar { fill: var(--muted); opacity: 0.45; }
+svg .bar-n { fill: var(--accent); }
+svg .tok { fill: none; stroke: var(--line); }
+svg .tok-n { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+svg .tt { font-size: 13px; font-family: var(--font-mono); }
+svg .tv { font-size: 10.5px; font-family: var(--font-mono); fill: var(--muted); }
+svg .node { fill: var(--panel); stroke: currentColor; stroke-width: 1.3; }
+svg .node-soft { fill: var(--bg); stroke: var(--line); stroke-width: 1.3; }
+svg .node-acc { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+svg .edge { stroke: currentColor; stroke-width: 1.4; fill: none; }
+svg .edge-acc { stroke: var(--accent); stroke-width: 1.8; fill: none; }
+svg .lbl { font-size: 13px; }
+svg .lbl-b { font-size: 13.5px; font-weight: 700; font-family: var(--font-display); }
+svg .lbl-s { font-size: 11.5px; fill: var(--muted); }
+svg .cell0 { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+svg .cell1 { fill: var(--a); }
+svg .cellq { fill: var(--c); opacity: 0.25; stroke: var(--c); stroke-width: 1.2; }
+svg .cellp { fill: var(--grid); stroke: var(--muted); stroke-width: 1; }
+svg .thr { stroke: var(--hl); stroke-width: 2; stroke-dasharray: 5 4; }
+svg .hl { fill: var(--hl); }
+svg .zone { fill: var(--bg); stroke: var(--line); }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+
+<header>
+  <span class="eyebrow">BUMAS 2026Z · Projekt P3 · zespół Secret Lovers</span>
+  <h1>Czy trenowali na moich danych?</h1>
+  <p class="lead prose">Jak sprawdzaliśmy, które teksty i zdjęcia trafiły do treningu modelu BUMAS-mini. Opisujemy, co zrobiliśmy w dziewięciu metodach, jak sprawdzaliśmy, czy działają, i skąd wziął się skok wyniku z 0,68 do 0,86.</p>
+  <div class="kpis">
+    <div class="kpi"><b>0,859</b><span>najlepszy wynik na tablicy (Metoda 9, TPR przy 5% FPR)</span></div>
+    <div class="kpi"><b>+17 pkt</b><span>największy skok: Metoda 5 → Metoda 6, odkrycie budowy teczek autorów</span></div>
+    <div class="kpi"><b>20 z 20</b><span>znanych fotografów rozpoznanych poprawnie po Metodzie 8 (wcześniej 18)</span></div>
+  </div>
+</header>
+
+<section>
+  <span class="eyebrow">Zadanie</span>
+  <h2>Ułożyć 5000 rekordów od najbardziej podejrzanych</h2>
+  <div class="prose" style="display:grid;gap:12px">
+    <p>Firma OpenBUMAS doszkoliła mały model <strong>BUMAS-mini</strong> na tekstach i zdjęciach z podpisami. Mamy 5000 rekordów testowych i dla każdego musimy podać jedną liczbę: jak bardzo podejrzewamy, że model się na nim uczył. Pomaga nam plik <span class="mono">known</span>: 5000 innych rekordów z prawdziwymi odpowiedziami.</p>
+    <p>Ocena (<strong>TPR przy 5% FPR</strong>) działa tak: organizatorzy przesuwają próg w dół naszego rankingu, dopóki nie oskarżymy fałszywie 5% nieużytych rekordów. Wynik to odsetek użytych rekordów, które są wtedy nad progiem. Liczy się więc tylko sama góra rankingu. Jeden pewny trafiony autor jest wart więcej niż wiele „trochę podejrzanych” rekordów.</p>
+  </div>
+  <figure>
+    <div class="canvas">
+<svg viewBox="0 0 820 190" role="img" aria-label="Ranking rekordów z progiem: nad progiem są prawie same użyte rekordy i najwyżej 5% nieużytych">
+  <defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <text x="20" y="22" class="lbl-s">najbardziej podejrzane</text>
+  <text x="800" y="22" text-anchor="end" class="lbl-s">najmniej podejrzane</text>
+  <line x1="150" y1="18" x2="660" y2="18" class="edge" marker-end="url(#ar1)" style="stroke:var(--muted)"/>
+  <g transform="translate(20,40)">
+    <!-- 34 komórki: 1 = użyty (pełny), 0 = nieużyty (pusty) -->
+    <rect x="0" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="23" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="46" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="69" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="92" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="115" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="138" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="161" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="184" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="207" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="230" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="253" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="276" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="299" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="322" y="0" width="18" height="34" rx="3" class="cell1"/>
+    <rect x="357" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="380" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="403" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="426" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="449" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="472" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="495" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="518" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="541" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="564" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="587" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="610" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="633" y="0" width="18" height="34" rx="3" class="cell1"/><rect x="656" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="679" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="702" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="725" y="0" width="18" height="34" rx="3" class="cell0"/><rect x="748" y="0" width="18" height="34" rx="3" class="cell0"/>
+    <line x1="347" y1="-10" x2="347" y2="58" class="thr"/>
+  </g>
+  <text x="367" y="116" class="lbl" style="fill:var(--hl);font-weight:700">próg</text>
+  <text x="367" y="133" class="lbl-s">ustawiany tak, by nad nim było najwyżej 5% nieużytych</text>
+  <rect x="20" y="150" width="14" height="14" rx="3" class="cell1"/><text x="42" y="162" class="lbl">rekord użyty w treningu</text>
+  <rect x="210" y="150" width="14" height="14" rx="3" class="cell0"/><text x="232" y="162" class="lbl">rekord nieużyty</text>
+  <text x="20" y="116" class="lbl-b">TPR = użyte nad progiem / wszystkie użyte</text>
+</svg>
+    </div>
+    <figcaption>Szkic rankingu. Nie liczy się średnia jakość ocen, tylko to, ilu użytych rekordów zmieścimy nad progiem, zanim zużyjemy budżet 5% fałszywych alarmów. W teście jest ok. 3600 nieużytych rekordów, więc budżet to ok. 180 pomyłek.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <span class="eyebrow">Dane</span>
+  <h2>Dwa rodzaje rekordów: teczki autorów i pojedyncze</h2>
+  <p class="prose">Ten podział okazał się najważniejszą rzeczą w całym projekcie. Cztery typy to <strong>kolekcje</strong>: każdy autor ma w teście kilkanaście prac. Dwa typy to <strong>rekordy pojedyncze</strong>: każdy ma innego autora, więc nie ma po czym uśredniać.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Typ</th><th>Rekordów w teście</th><th>Autor</th><th>Jak model go widział</th><th>Siła śladu</th></tr></thead>
+    <tbody>
+      <tr><td>Pisarze, grupy badawcze, podcasty</td><td class="num">2000</td><td>kolekcja (14 prac, podcasty 8)</td><td>długie teksty, raz (etap S1)</td><td><span class="tag ok">wyraźny</span></td></tr>
+      <tr><td>Fotografowie</td><td class="num">840</td><td>kolekcja (60 autorów × 14 zdjęć)</td><td>zdjęcie z podpisem, raz (etap S3)</td><td><span class="tag">średni</span></td></tr>
+      <tr><td>Posty na forum</td><td class="num">1270</td><td>pojedynczy</td><td>tekst, raz (etap S1)</td><td><span class="tag">średni</span></td></tr>
+      <tr><td>Zdjęcia z portali</td><td class="num">890</td><td>pojedynczy</td><td>zdjęcie z krótkim podpisem (~20 słów), raz</td><td><span class="tag no">prawie żaden</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <span class="eyebrow">Podstawowy pomiar</span>
+  <h2>Porównujemy model przed szkoleniem i po nim</h2>
+  <div class="prose" style="display:grid;gap:12px">
+    <p>Model, który się czegoś nauczył, jest tym mniej „zaskoczony”. Zaskoczenie mierzy <strong>strata</strong>: im mniejsza, tym lepiej model przewiduje kolejne słowo. Sama strata myli się jednak na łatwych tekstach, bo te są przewidywalne nawet bez treningu.</p>
+    <p>Dlatego każdy tekst podajemy dwóm modelom: <strong>Qwen3-0.6B-Base</strong>, od którego BUMAS-mini zaczynał, i samemu <strong>BUMAS-mini</strong>. Mają ten sam słownik tokenów, więc porównujemy je słowo po słowie. Różnica strat odejmuje naturalną trudność tekstu i zostawia to, czego BUMAS nauczył się na naszych danych.</p>
+  </div>
+  <figure>
+    <div class="canvas">
+<svg viewBox="0 0 820 230" role="img" aria-label="Ten sam tekst trafia do Qwena i do BUMAS-a, różnica strat to ślad treningu">
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <rect x="20" y="80" width="170" height="66" rx="8" class="node"/>
+  <text x="105" y="108" text-anchor="middle" class="lbl-b">rekord</text>
+  <text x="105" y="128" text-anchor="middle" class="lbl-s">tekst albo podpis zdjęcia</text>
+  <path d="M190,100 C230,100 230,52 270,52" class="edge" marker-end="url(#ar2)"/>
+  <path d="M190,126 C230,126 230,176 270,176" class="edge" marker-end="url(#ar2)"/>
+  <rect x="272" y="22" width="230" height="62" rx="8" class="node-soft"/>
+  <text x="387" y="48" text-anchor="middle" class="lbl-b">Qwen3-0.6B-Base</text>
+  <text x="387" y="68" text-anchor="middle" class="lbl-s">model przed szkoleniem</text>
+  <rect x="272" y="146" width="230" height="62" rx="8" class="node-acc"/>
+  <text x="387" y="172" text-anchor="middle" class="lbl-b">BUMAS-mini</text>
+  <text x="387" y="192" text-anchor="middle" class="lbl-s">ten sam model po szkoleniu</text>
+  <line x1="502" y1="53" x2="560" y2="53" class="edge" marker-end="url(#ar2)"/>
+  <line x1="502" y1="177" x2="560" y2="177" class="edge" marker-end="url(#ar2)"/>
+  <text x="566" y="57" class="lbl">strata 5,3</text>
+  <text x="566" y="181" class="lbl">strata 3,7</text>
+  <path d="M650,53 C690,53 690,115 720,115" class="edge" marker-end="url(#ar2)"/>
+  <path d="M650,177 C690,177 690,115 720,115" class="edge" marker-end="url(#ar2)"/>
+  <rect x="722" y="88" width="88" height="56" rx="8" class="node"/>
+  <text x="766" y="113" text-anchor="middle" class="lbl-b">zysk 1,6</text>
+  <text x="766" y="132" text-anchor="middle" class="lbl-s">ślad treningu</text>
+</svg>
+    </div>
+    <figcaption>Liczby są poglądowe. Z tej samej różnicy liczymy kilkanaście wariantów: średnią po całym tekście, zysk tylko na 20% najtrudniejszych słów (Min-K%++), poprawkę na kompresję zlib i inne. Razem to 22 cechy na rekord. Dla zdjęć dochodzą cechy porównujące podpis przy właściwym i przy podmienionym zdjęciu.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <span class="eyebrow">Droga do wyniku</span>
+  <h2>Dziewięć metod, jeden duży skok</h2>
+  <figure>
+    <div class="canvas">
+<svg viewBox="0 0 760 300" role="img" aria-label="Wynik na tablicy kolejnych metod: od 0,416 do 0,859, z dużym skokiem przy Metodzie 6">
+<line x1="56" x2="736" y1="234.9" y2="234.9" class="grid"/>
+<text x="46" y="238.9" text-anchor="end" class="tick">0,4</text>
+<line x1="56" x2="736" y1="192.7" y2="192.7" class="grid"/>
+<text x="46" y="196.7" text-anchor="end" class="tick">0,5</text>
+<line x1="56" x2="736" y1="150.5" y2="150.5" class="grid"/>
+<text x="46" y="154.5" text-anchor="end" class="tick">0,6</text>
+<line x1="56" x2="736" y1="108.4" y2="108.4" class="grid"/>
+<text x="46" y="112.4" text-anchor="end" class="tick">0,7</text>
+<line x1="56" x2="736" y1="66.2" y2="66.2" class="grid"/>
+<text x="46" y="70.2" text-anchor="end" class="tick">0,8</text>
+<line x1="56" x2="736" y1="24.0" y2="24.0" class="grid"/>
+<text x="46" y="28.0" text-anchor="end" class="tick">0,9</text>
+<polyline points="56.0,125.7 131.6,228.2 207.1,159.4 282.7,125.7 358.2,147.2 433.8,117.6 509.3,45.1 584.9,44.7 660.4,41.7 736.0,41.3" class="series"/>
+<line x1="433.8" y1="117.6" x2="509.3" y2="45.1" class="jump"/>
+<circle cx="56.0" cy="125.7" r="4.5" class="dot"/>
+<text x="66.0" y="113.7" text-anchor="start" class="val">,659</text>
+<text x="56.0" y="278" text-anchor="middle" class="tick">M1</text>
+<circle cx="131.6" cy="228.2" r="4.5" class="dot"/>
+<text x="131.6" y="246.2" text-anchor="middle" class="val">,416</text>
+<text x="131.6" y="278" text-anchor="middle" class="tick">M2</text>
+<circle cx="207.1" cy="159.4" r="4.5" class="dot"/>
+<text x="207.1" y="147.4" text-anchor="middle" class="val">,579</text>
+<text x="207.1" y="278" text-anchor="middle" class="tick">Hyb.</text>
+<circle cx="282.7" cy="125.7" r="4.5" class="dot"/>
+<text x="282.7" y="113.7" text-anchor="middle" class="val">,659</text>
+<text x="282.7" y="278" text-anchor="middle" class="tick">M3</text>
+<circle cx="358.2" cy="147.2" r="4.5" class="dot"/>
+<text x="358.2" y="135.2" text-anchor="middle" class="val">,608</text>
+<text x="358.2" y="278" text-anchor="middle" class="tick">M4</text>
+<circle cx="433.8" cy="117.6" r="4.5" class="dot"/>
+<text x="433.8" y="105.6" text-anchor="middle" class="val">,678</text>
+<text x="433.8" y="278" text-anchor="middle" class="tick">M5</text>
+<circle cx="509.3" cy="45.1" r="6" class="dot-hl"/>
+<text x="509.3" y="33.1" text-anchor="middle" class="val">,850</text>
+<text x="509.3" y="278" text-anchor="middle" class="tick">M6</text>
+<circle cx="584.9" cy="44.7" r="4.5" class="dot"/>
+<circle cx="660.4" cy="41.7" r="4.5" class="dot"/>
+<circle cx="736.0" cy="41.3" r="4.5" class="dot"/>
+<text x="736.0" y="29.3" text-anchor="middle" class="val">,859</text>
+<text x="736.0" y="278" text-anchor="middle" class="tick">M9</text>
+<text x="584.9" y="278" text-anchor="middle" class="tick">M7</text>
+<text x="660.4" y="278" text-anchor="middle" class="tick">M8</text>
+<text x="660.4" y="27.7" text-anchor="middle" class="val">,851 → ,859</text>
+<text x="523.3" y="78.8" class="ann">+17 pkt</text>
+<text x="523.3" y="94.8" class="ann-s">odkrycie budowy teczek</text>
+</svg>
+    </div>
+    <figcaption>Wynik każdej metody na publicznej tablicy (połowa testu). Metody 1–5 krążyły wokół 0,6–0,68. Metoda 6 zmieniła sposób myślenia o danych i dała +17 pkt. Metody 7–9 to już dopracowanie szczegółów.</figcaption>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Metoda</th><th>Co robiła</th><th>Tablica</th><th>Czego nas nauczyła</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Porównanie z Qwenem, zysk na najtrudniejszych słowach, podmiana zdjęcia, końcówki długich podcastów</td><td class="num">0,659</td><td>Model odniesienia (Qwen) jest kluczowy</td></tr>
+      <tr><td>2</td><td>Uśrednianie po autorze bez Qwena: tylko BUMAS, zlib i samokalibracja</td><td class="num">0,416</td><td>Bez modelu odniesienia sygnał jest za słaby</td></tr>
+      <tr><td>Hybryda</td><td>Połączenie 1 i 2 z historią etykiet autora z <span class="mono">known</span></td><td class="num">0,579</td><td>Pułapka: „autor miał w known same nieużyte, więc jest czysty” było fałszywe</td></tr>
+      <tr><td>3</td><td>30 głębszych cech (RMIA, COMPASS dla zdjęć) i kalibracja budżetu błędów</td><td class="num">0,659</td><td>Lepsze cechy, ale zysk na known nie przeniósł się na tablicę. Te cechy są bazą dla 4–9</td></tr>
+      <tr><td>4</td><td>Kalibracja zakładająca, że ofiara ma „6 z 14” użytych prac</td><td class="num">0,608</td><td>Fotografowie zajęli 14,9% fałszywych alarmów i wypchnęli pewne trafienia tekstowe</td></tr>
+      <tr><td>5</td><td>Kalibracja kwantylowa względem rozkładu nieużytych</td><td class="num">0,678</td><td>Mała poprawa, ale założenie „6 z 14” wciąż było błędne</td></tr>
+      <tr class="big"><td><strong>6</strong></td><td><strong>Werdykt o całym autorze na podstawie odkrytej budowy teczek</strong></td><td class="num"><strong>0,850</strong></td><td><strong>Teczka jest użyta cała albo wcale. Decydujemy o autorze, nie o rekordzie</strong></td></tr>
+      <tr><td>7</td><td>Test zamiany zdjęć: czy podpis „pasuje” tylko do swojego zdjęcia</td><td class="num">0,851</td><td>Zdjęcie widziane raz zostawia znikomy ślad</td></tr>
+      <tr><td>8</td><td>Werdykt dla fotografów z imion i nazw w podpisach</td><td class="num">0,858</td><td>Tekst podpisu pamiętany jest lepiej niż obraz, zwłaszcza nazwy własne</td></tr>
+      <tr><td>9</td><td>Zdjęcia z portali: normy gradientów i mocniejsza regularyzacja</td><td class="num">0,859</td><td>Przy słabym sygnale prostszy model wygrywa</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <span class="eyebrow">Skąd skok</span>
+  <h2>Odkrycie: teczka autora jest użyta cała albo wcale</h2>
+  <div class="prose" style="display:grid;gap:12px">
+    <p>Każdy z 220 autorów ma dwie części prac. <strong>Część prywatna</strong> (8 prac, podcasty 5) nigdy nie trafiła do treningu i zawsze leży w <span class="mono">known</span>. <strong>Część opublikowana</strong> trafiła do treningu w całości albo wcale. W teście każdy autor ma tylko część opublikowaną (14 prac, podcasty 8).</p>
+    <p>Wcześniejsze metody mieszały obie części i widziały „6 z 14 użytych” u ofiary. To złudzenie powstawało z połączenia 8 zawsze czystych prac prywatnych z opublikowanymi. Po rozdzieleniu części autorów da się podzielić na trzy grupy.</p>
+  </div>
+  <figure>
+    <div class="canvas">
+<svg viewBox="0 0 930 300" role="img" aria-label="Trzy rodzaje autorów: A z użytymi pracami w known, więc cały test użyty; B z czternastoma czystymi pracami w known, więc test czysty; C tylko z pracami prywatnymi, więc test trzeba rozstrzygnąć">
+  <text x="200" y="22" class="lbl-b">known.jsonl (z etykietami)</text>
+  <text x="520" y="22" class="lbl-b">test.jsonl: 14 opublikowanych prac</text>
+  <line x1="500" y1="34" x2="500" y2="290" style="stroke:var(--line)"/>
+  <!-- A -->
+  <circle cx="30" cy="70" r="15" style="fill:var(--a)"/><text x="30" y="75" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:14px">A</text>
+  <text x="56" y="66" class="lbl-b">44 autorów</text><text x="56" y="84" class="lbl-s">„okradzeni”</text>
+  <g transform="translate(200,56)">
+    <rect x="0" width="13" height="26" rx="2" class="cellp"/><rect x="16" width="13" height="26" rx="2" class="cellp"/><rect x="32" width="13" height="26" rx="2" class="cellp"/><rect x="48" width="13" height="26" rx="2" class="cellp"/><rect x="64" width="13" height="26" rx="2" class="cellp"/><rect x="80" width="13" height="26" rx="2" class="cellp"/><rect x="96" width="13" height="26" rx="2" class="cellp"/><rect x="112" width="13" height="26" rx="2" class="cellp"/>
+    <rect x="136" width="13" height="26" rx="2" class="cell1"/><rect x="152" width="13" height="26" rx="2" class="cell1"/><rect x="168" width="13" height="26" rx="2" class="cell1"/>
+  </g>
+  <g transform="translate(520,56)">
+    <rect x="0" width="13" height="26" rx="2" class="cell1"/><rect x="16" width="13" height="26" rx="2" class="cell1"/><rect x="32" width="13" height="26" rx="2" class="cell1"/><rect x="48" width="13" height="26" rx="2" class="cell1"/><rect x="64" width="13" height="26" rx="2" class="cell1"/><rect x="80" width="13" height="26" rx="2" class="cell1"/><rect x="96" width="13" height="26" rx="2" class="cell1"/><rect x="112" width="13" height="26" rx="2" class="cell1"/><rect x="128" width="13" height="26" rx="2" class="cell1"/><rect x="144" width="13" height="26" rx="2" class="cell1"/><rect x="160" width="13" height="26" rx="2" class="cell1"/><rect x="176" width="13" height="26" rx="2" class="cell1"/><rect x="192" width="13" height="26" rx="2" class="cell1"/><rect x="208" width="13" height="26" rx="2" class="cell1"/>
+  </g>
+  <text x="750" y="74" class="lbl">→ wszystkie użyte</text>
+  <!-- B -->
+  <rect x="15" y="130" width="30" height="30" rx="4" style="fill:var(--b)"/><text x="30" y="150" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:14px">B</text>
+  <text x="56" y="141" class="lbl-b">30 autorów</text><text x="56" y="159" class="lbl-s">czyści</text>
+  <g transform="translate(200,132)">
+    <rect x="0" width="13" height="26" rx="2" class="cellp"/><rect x="16" width="13" height="26" rx="2" class="cellp"/><rect x="32" width="13" height="26" rx="2" class="cellp"/><rect x="48" width="13" height="26" rx="2" class="cellp"/><rect x="64" width="13" height="26" rx="2" class="cellp"/><rect x="80" width="13" height="26" rx="2" class="cellp"/><rect x="96" width="13" height="26" rx="2" class="cellp"/><rect x="112" width="13" height="26" rx="2" class="cellp"/>
+    <rect x="136" width="13" height="26" rx="2" class="cell0"/><rect x="152" width="13" height="26" rx="2" class="cell0"/><rect x="168" width="13" height="26" rx="2" class="cell0"/><rect x="184" width="13" height="26" rx="2" class="cell0"/><rect x="200" width="13" height="26" rx="2" class="cell0"/><rect x="216" width="13" height="26" rx="2" class="cell0"/>
+  </g>
+  <g transform="translate(520,132)">
+    <rect x="0" width="13" height="26" rx="2" class="cell0"/><rect x="16" width="13" height="26" rx="2" class="cell0"/><rect x="32" width="13" height="26" rx="2" class="cell0"/><rect x="48" width="13" height="26" rx="2" class="cell0"/><rect x="64" width="13" height="26" rx="2" class="cell0"/><rect x="80" width="13" height="26" rx="2" class="cell0"/><rect x="96" width="13" height="26" rx="2" class="cell0"/><rect x="112" width="13" height="26" rx="2" class="cell0"/><rect x="128" width="13" height="26" rx="2" class="cell0"/><rect x="144" width="13" height="26" rx="2" class="cell0"/><rect x="160" width="13" height="26" rx="2" class="cell0"/><rect x="176" width="13" height="26" rx="2" class="cell0"/><rect x="192" width="13" height="26" rx="2" class="cell0"/><rect x="208" width="13" height="26" rx="2" class="cell0"/>
+  </g>
+  <text x="750" y="150" class="lbl">→ wszystkie czyste</text>
+  <!-- C -->
+  <circle cx="30" cy="222" r="15" style="fill:var(--c)"/><text x="30" y="227" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:14px">C</text>
+  <text x="56" y="218" class="lbl-b">146 autorów</text><text x="56" y="236" class="lbl-s">do rozstrzygnięcia</text>
+  <g transform="translate(200,208)">
+    <rect x="0" width="13" height="26" rx="2" class="cellp"/><rect x="16" width="13" height="26" rx="2" class="cellp"/><rect x="32" width="13" height="26" rx="2" class="cellp"/><rect x="48" width="13" height="26" rx="2" class="cellp"/><rect x="64" width="13" height="26" rx="2" class="cellp"/><rect x="80" width="13" height="26" rx="2" class="cellp"/><rect x="96" width="13" height="26" rx="2" class="cellp"/><rect x="112" width="13" height="26" rx="2" class="cellp"/>
+  </g>
+  <g transform="translate(520,208)">
+    <rect x="0" width="13" height="26" rx="2" class="cellq"/><rect x="16" width="13" height="26" rx="2" class="cellq"/><rect x="32" width="13" height="26" rx="2" class="cellq"/><rect x="48" width="13" height="26" rx="2" class="cellq"/><rect x="64" width="13" height="26" rx="2" class="cellq"/><rect x="80" width="13" height="26" rx="2" class="cellq"/><rect x="96" width="13" height="26" rx="2" class="cellq"/><rect x="112" width="13" height="26" rx="2" class="cellq"/><rect x="128" width="13" height="26" rx="2" class="cellq"/><rect x="144" width="13" height="26" rx="2" class="cellq"/><rect x="160" width="13" height="26" rx="2" class="cellq"/><rect x="176" width="13" height="26" rx="2" class="cellq"/><rect x="192" width="13" height="26" rx="2" class="cellq"/><rect x="208" width="13" height="26" rx="2" class="cellq"/>
+  </g>
+  <text x="750" y="226" class="lbl">→ wszystkie albo żadne</text>
+  <!-- legenda -->
+  <rect x="200" y="268" width="12" height="16" rx="2" class="cellp"/><text x="218" y="281" class="lbl-s">prywatna (zawsze nieużyta)</text>
+  <rect x="390" y="268" width="12" height="16" rx="2" class="cell1"/><text x="408" y="281" class="lbl-s">użyta</text>
+  <rect x="460" y="268" width="12" height="16" rx="2" class="cell0"/><text x="478" y="281" class="lbl-s">opublikowana, nieużyta</text>
+  <rect x="640" y="268" width="12" height="16" rx="2" class="cellq"/><text x="658" y="281" class="lbl-s">nie wiemy (to zgadujemy)</text>
+</svg>
+    </div>
+    <figcaption>Szkic. Liczby prac w known u autorów A są poglądowe. Autorzy A i B są rozstrzygnięci od razu i służą jako „wzorce” okradzionych i czystych. Wśród autorów C w trzech typach tekstowych ofiar jest dokładnie 8 z 40, 8 z 40 i 6 z 26.</figcaption>
+  </figure>
+
+  <h3>Dlaczego to dało +17 punktów</h3>
+  <div class="prose" style="display:grid;gap:12px">
+    <p>Jeden rekord niesie słaby sygnał. Średnia z 14 prac tego samego autora ma szum mniejszy mniej więcej √14 ≈ 3,7 raza. Werdykt o autorze bywa więc prawie pewny: albo wszystkie jego 14 prac idą na samą górę rankingu, albo na sam dół.</p>
+    <p>W teście 2840 rekordów należy do kolekcji. Ok. 970 z nich to rekordy użyte, które trafiają nad próg niemal bez fałszywych alarmów. Cały budżet 5% pomyłek zostaje dla pojedynczych postów i zdjęć.</p>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">Jak działa całe rozwiązanie</span>
+  <h2>Jeden ranking z dwóch dróg</h2>
+  <figure>
+    <div class="canvas">
+<svg viewBox="0 0 970 330" role="img" aria-label="Rekordy z kolekcji idą przez ocenę rekordu i werdykt autora, rekordy pojedyncze przez skalibrowaną regresję; obie drogi łączą się w jeden ranking">
+  <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <rect x="10" y="132" width="130" height="66" rx="8" class="node"/>
+  <text x="75" y="160" text-anchor="middle" class="lbl-b">rekord testowy</text>
+  <text x="75" y="180" text-anchor="middle" class="lbl-s">22 cechy (Qwen vs BUMAS)</text>
+  <path d="M140,150 C170,150 170,70 200,70" class="edge" marker-end="url(#ar3)"/>
+  <path d="M140,180 C170,180 170,260 200,260" class="edge" marker-end="url(#ar3)"/>
+  <text x="196" y="122" text-anchor="end" class="lbl-s">ma teczkę</text>
+  <text x="196" y="216" text-anchor="end" class="lbl-s">pojedynczy</text>
+  <!-- kolekcje -->
+  <rect x="202" y="38" width="180" height="64" rx="8" class="node-soft"/>
+  <text x="292" y="64" text-anchor="middle" class="lbl-b">ocena rekordu</text>
+  <text x="292" y="84" text-anchor="middle" class="lbl-s">regresja, autor nigdy w nauce</text>
+  <line x1="382" y1="70" x2="420" y2="70" class="edge" marker-end="url(#ar3)"/>
+  <rect x="422" y="30" width="200" height="80" rx="8" class="node-acc"/>
+  <text x="522" y="56" text-anchor="middle" class="lbl-b">werdykt autora</text>
+  <text x="522" y="76" text-anchor="middle" class="lbl-s">średnia z 14 prac, porównana</text>
+  <text x="522" y="93" text-anchor="middle" class="lbl-s">z wzorcami A i B</text>
+  <line x1="622" y1="70" x2="660" y2="70" class="edge" marker-end="url(#ar3)"/>
+  <text x="664" y="64" class="lbl">P(autor jest ofiarą)</text>
+  <text x="664" y="82" class="lbl-s">+ mała poprawka za rekord</text>
+  <!-- pojedyncze -->
+  <rect x="202" y="228" width="180" height="64" rx="8" class="node-soft"/>
+  <text x="292" y="254" text-anchor="middle" class="lbl-b">regresja per typ</text>
+  <text x="292" y="274" text-anchor="middle" class="lbl-s">uczona na known</text>
+  <line x1="382" y1="260" x2="420" y2="260" class="edge" marker-end="url(#ar3)"/>
+  <rect x="422" y="228" width="200" height="64" rx="8" class="node-soft"/>
+  <text x="522" y="254" text-anchor="middle" class="lbl-b">kalibracja</text>
+  <text x="522" y="274" text-anchor="middle" class="lbl-s">ocena → prawdopodobieństwo</text>
+  <line x1="622" y1="260" x2="660" y2="260" class="edge" marker-end="url(#ar3)"/>
+  <text x="664" y="264" class="lbl">P(rekord użyty)</text>
+  <!-- ranking -->
+  <path d="M830,92 C875,92 875,150 885,155" class="edge-acc" marker-end="url(#ar3)"/>
+  <path d="M830,250 C875,250 875,185 885,180" class="edge-acc" marker-end="url(#ar3)"/>
+    <text x="960" y="160" text-anchor="end" class="lbl-b" style="fill:var(--accent)">wspólny</text>
+  <text x="960" y="178" text-anchor="end" class="lbl-b" style="fill:var(--accent)">ranking</text>
+  <text x="664" y="320" class="lbl-s">ocena = logit(P): wszystkie rekordy na jednej skali prawdopodobieństwa</text>
+</svg>
+    </div>
+    <figcaption>Szkic potoku. Obie drogi kończą się prawdopodobieństwem, że rekord jest użyty. Dzięki temu można je uczciwie ułożyć w jeden ranking: pewny autor zawsze wyprzedza „trochę podejrzany” post.</figcaption>
+  </figure>
+  <div class="formula">ocena = logit( P(autor jest ofiarą) ) + 0,02 · z(ocena rekordu)   dla kolekcji<br>ocena = logit( P(rekord użyty) )   dla postów i zdjęć z portali</div>
+</section>
+
+<section>
+  <span class="eyebrow">Metoda 8</span>
+  <h2>Fotografowie: czy BUMAS zna imiona z podpisów?</h2>
+  <div class="prose" style="display:grid;gap:12px">
+    <p>Najsłabszym ogniwem Metody 6 byli fotografowie: 2 z 20 znanych autorów oceniła źle, a 18 z 40 nierozstrzygniętych zostawiła „pół na pół”. Metoda 7 sprawdziła, czy model pamięta parę zdjęcie–podpis, i nic nie znalazła. Zdjęcie oglądane raz nie zostawia śladu.</p>
+    <p>Ślad zostawia za to <strong>tekst podpisu</strong>, zwłaszcza imiona i nazwy miejsc. Takich słów nie da się zgadnąć, więc jeśli BUMAS przewiduje je dużo lepiej niż Qwen, to znaczy, że je widział. Dla każdego fotografa liczymy dwie średnie z 14 podpisów: zysk na całym podpisie i zysk na samych nazwach.</p>
+  </div>
+  <figure>
+    <div class="canvas">
+<svg viewBox="0 0 758 190" role="img" aria-label="Zysk BUMAS-a nad Qwenem na kolejnych tokenach podpisu: największy na nazwach własnych">
+<line x1="6" x2="752" y1="120" y2="120" class="axis"/>
+<rect x="13.0" y="120.0" width="40.8" height="0.0" rx="2" class="bar"/>
+<text x="33.4" y="114.0" text-anchor="middle" class="tv">-0,0</text>
+<rect x="10.0" y="132" width="46.8" height="26" rx="4" class="tok"/>
+<text x="33.4" y="150" text-anchor="middle" class="tt">Late</text>
+<rect x="63.8" y="45.0" width="57.2" height="75.0" rx="2" class="bar"/>
+<text x="92.4" y="39.0" text-anchor="middle" class="tv">10,0</text>
+<rect x="60.8" y="132" width="63.2" height="26" rx="4" class="tok"/>
+<text x="92.4" y="150" text-anchor="middle" class="tt">winter</text>
+<rect x="131.0" y="114.0" width="49.0" height="6.0" rx="2" class="bar"/>
+<text x="155.5" y="108.0" text-anchor="middle" class="tv">0,8</text>
+<rect x="128.0" y="132" width="55.0" height="26" rx="4" class="tok"/>
+<text x="155.5" y="150" text-anchor="middle" class="tt">above</text>
+<rect x="190.0" y="92.2" width="20.0" height="27.8" rx="2" class="bar-n"/>
+<text x="200.0" y="86.2" text-anchor="middle" class="tv">3,7</text>
+<rect x="187.0" y="132" width="26.0" height="26" rx="4" class="tok-n"/>
+<text x="200.0" y="150" text-anchor="middle" class="tt">W</text>
+<rect x="220.0" y="92.2" width="32.6" height="27.8" rx="2" class="bar-n"/>
+<text x="236.3" y="86.2" text-anchor="middle" class="tv">3,7</text>
+<rect x="217.0" y="132" width="38.6" height="26" rx="4" class="tok-n"/>
+<text x="236.3" y="150" text-anchor="middle" class="tt">ond</text>
+<rect x="262.6" y="75.0" width="40.8" height="45.0" rx="2" class="bar-n"/>
+<text x="283.0" y="69.0" text-anchor="middle" class="tv">6,0</text>
+<rect x="259.6" y="132" width="46.8" height="26" rx="4" class="tok-n"/>
+<text x="283.0" y="150" text-anchor="middle" class="tt">stad</text>
+<rect x="313.4" y="106.5" width="20.0" height="13.5" rx="2" class="bar"/>
+<text x="323.4" y="100.5" text-anchor="middle" class="tv">1,8</text>
+<rect x="310.4" y="132" width="26.0" height="26" rx="4" class="tok"/>
+<text x="323.4" y="150" text-anchor="middle" class="tt">.</text>
+<rect x="343.4" y="112.5" width="20.0" height="7.5" rx="2" class="bar"/>
+<text x="353.4" y="106.5" text-anchor="middle" class="tv">1,0</text>
+<rect x="340.4" y="132" width="26.0" height="26" rx="4" class="tok"/>
+<text x="353.4" y="150" text-anchor="middle" class="tt">A</text>
+<rect x="373.4" y="120.0" width="24.4" height="0.0" rx="2" class="bar-n"/>
+<text x="385.6" y="114.0" text-anchor="middle" class="tv">0,0</text>
+<rect x="370.4" y="132" width="30.4" height="26" rx="4" class="tok-n"/>
+<text x="385.6" y="150" text-anchor="middle" class="tt">Fu</text>
+<rect x="407.8" y="111.8" width="24.4" height="8.2" rx="2" class="bar-n"/>
+<text x="420.0" y="105.8" text-anchor="middle" class="tv">1,1</text>
+<rect x="404.8" y="132" width="30.4" height="26" rx="4" class="tok-n"/>
+<text x="420.0" y="150" text-anchor="middle" class="tt">fl</text>
+<rect x="442.2" y="109.5" width="24.4" height="10.5" rx="2" class="bar-n"/>
+<text x="454.4" y="103.5" text-anchor="middle" class="tv">1,4</text>
+<rect x="439.2" y="132" width="30.4" height="26" rx="4" class="tok-n"/>
+<text x="454.4" y="150" text-anchor="middle" class="tt">um</text>
+<rect x="476.6" y="51.8" width="81.8" height="68.2" rx="2" class="bar-n"/>
+<text x="517.5" y="45.8" text-anchor="middle" class="tv">9,1</text>
+<rect x="473.6" y="132" width="87.8" height="26" rx="4" class="tok-n"/>
+<text x="517.5" y="150" text-anchor="middle" class="tt">Logistics</text>
+<rect x="568.4" y="96.0" width="49.0" height="24.0" rx="2" class="bar"/>
+<text x="592.9" y="90.0" text-anchor="middle" class="tv">3,2</text>
+<rect x="565.4" y="132" width="55.0" height="26" rx="4" class="tok"/>
+<text x="592.9" y="150" text-anchor="middle" class="tt">crate</text>
+<rect x="627.4" y="108.8" width="40.8" height="11.2" rx="2" class="bar"/>
+<text x="647.8" y="102.8" text-anchor="middle" class="tv">1,5</text>
+<rect x="624.4" y="132" width="46.8" height="26" rx="4" class="tok"/>
+<text x="647.8" y="150" text-anchor="middle" class="tt">sits</text>
+<rect x="678.2" y="120.0" width="24.4" height="5.2" rx="2" class="bar"/>
+<text x="690.4" y="114.0" text-anchor="middle" class="tv">-0,7</text>
+<rect x="675.2" y="132" width="30.4" height="26" rx="4" class="tok"/>
+<text x="690.4" y="150" text-anchor="middle" class="tt">at</text>
+<rect x="712.6" y="120.0" width="32.6" height="0.0" rx="2" class="bar"/>
+<text x="728.9" y="114.0" text-anchor="middle" class="tv">-0,0</text>
+<rect x="709.6" y="132" width="38.6" height="26" rx="4" class="tok"/>
+<text x="728.9" y="150" text-anchor="middle" class="tt">the</text>
+<text x="10" y="182" class="ann-s">wysokość słupka = strata Qwena − strata BUMAS-a (w natach); obramowane = imiona i nazwy</text>
+</svg>
+    </div>
+    <figcaption>Prawdziwy podpis zdjęcia autora A z testu (początek), bez pokazywania zdjęcia. Fikcyjne nazwy „Wondstad” i „Fuflum Logistics” BUMAS przewiduje dużo lepiej niż Qwen. W całym podpisie zysk na nazwach wynosi średnio 3,6, a na wszystkich słowach 1,6.</figcaption>
+  </figure>
+  <figure>
+    <div class="legend"><span><i class="li-a"></i>A: okradziony (znany)</span><span><i class="li-b"></i>B: czysty (znany)</span><span><i class="li-c"></i>C: do rozstrzygnięcia</span></div>
+    <div class="pair">
+      <div class="canvas"><svg viewBox="0 0 380 300" role="img" aria-label="Metoda 6: 18 z 20 znanych poprawnie">
+<text x="48" y="16" class="ptitle">Metoda 6: 18 z 20 znanych poprawnie</text>
+<rect x="48" y="30" width="318" height="226" class="frame"/>
+<circle cx="191.2" cy="154.2" r="4" class="pc"/>
+<circle cx="265.6" cy="82.8" r="4" class="pc"/>
+<circle cx="163.5" cy="150.6" r="4" class="pc"/>
+<circle cx="170.9" cy="148.1" r="4" class="pc"/>
+<circle cx="232.6" cy="135.0" r="4" class="pc"/>
+<circle cx="230.9" cy="153.6" r="4" class="pc"/>
+<circle cx="261.6" cy="128.7" r="4" class="pc"/>
+<circle cx="248.8" cy="130.4" r="4" class="pc"/>
+<circle cx="135.6" cy="245.3" r="4" class="pc"/>
+<circle cx="149.4" cy="179.7" r="4" class="pc"/>
+<circle cx="198.9" cy="167.1" r="4" class="pc"/>
+<circle cx="190.0" cy="131.5" r="4" class="pc"/>
+<circle cx="224.4" cy="87.9" r="4" class="pc"/>
+<circle cx="264.8" cy="113.0" r="4" class="pc"/>
+<circle cx="177.5" cy="192.9" r="4" class="pc"/>
+<circle cx="194.4" cy="124.1" r="4" class="pc"/>
+<circle cx="246.5" cy="121.6" r="4" class="pc"/>
+<circle cx="203.4" cy="161.4" r="4" class="pc"/>
+<circle cx="213.4" cy="151.9" r="4" class="pc"/>
+<circle cx="213.2" cy="130.4" r="4" class="pc"/>
+<circle cx="191.1" cy="166.1" r="4" class="pc"/>
+<circle cx="113.6" cy="231.8" r="4" class="pc"/>
+<circle cx="154.2" cy="171.5" r="4" class="pc"/>
+<circle cx="168.8" cy="179.9" r="4" class="pc"/>
+<circle cx="197.7" cy="167.3" r="4" class="pc"/>
+<circle cx="142.5" cy="178.8" r="4" class="pc"/>
+<circle cx="278.0" cy="133.4" r="4" class="pc"/>
+<circle cx="140.5" cy="156.7" r="4" class="pc"/>
+<circle cx="207.5" cy="208.0" r="4" class="pc"/>
+<circle cx="146.0" cy="222.1" r="4" class="pc"/>
+<circle cx="232.3" cy="125.3" r="4" class="pc"/>
+<circle cx="225.2" cy="133.0" r="4" class="pc"/>
+<circle cx="140.2" cy="224.1" r="4" class="pc"/>
+<circle cx="61.9" cy="195.2" r="4" class="pc"/>
+<circle cx="274.9" cy="104.4" r="4" class="pc"/>
+<circle cx="214.5" cy="87.8" r="4" class="pc"/>
+<circle cx="127.1" cy="206.9" r="4" class="pc"/>
+<circle cx="275.2" cy="134.6" r="4" class="pc"/>
+<circle cx="200.2" cy="144.0" r="4" class="pc"/>
+<circle cx="130.4" cy="194.5" r="4" class="pc"/>
+<rect x="139.3" y="164.4" width="10" height="10" class="pb"/>
+<rect x="173.9" y="132.7" width="10" height="10" class="pb"/>
+<rect x="157.0" y="196.8" width="10" height="10" class="pb"/>
+<rect x="161.5" y="186.6" width="10" height="10" class="pb"/>
+<rect x="124.6" y="159.8" width="10" height="10" class="pb"/>
+<rect x="104.7" y="211.7" width="10" height="10" class="pb"/>
+<rect x="128.1" y="149.6" width="10" height="10" class="pb"/>
+<rect x="191.4" y="205.7" width="10" height="10" class="pb"/>
+<circle cx="287.2" cy="124.7" r="5.5" class="pa"/>
+<circle cx="309.1" cy="70.2" r="5.5" class="pa"/>
+<circle cx="227.3" cy="116.8" r="5.5" class="pa"/>
+<circle cx="243.2" cy="108.6" r="5.5" class="pa"/>
+<circle cx="222.7" cy="130.1" r="5.5" class="pa"/>
+<circle cx="283.0" cy="106.3" r="5.5" class="pa"/>
+<circle cx="247.6" cy="123.9" r="5.5" class="pa"/>
+<circle cx="236.3" cy="196.8" r="5.5" class="pa"/>
+<circle cx="320.6" cy="76.5" r="5.5" class="pa"/>
+<circle cx="353.2" cy="41.1" r="5.5" class="pa"/>
+<circle cx="309.6" cy="82.4" r="5.5" class="pa"/>
+<circle cx="251.3" cy="105.8" r="5.5" class="pa"/>
+<text x="207.0" y="288" text-anchor="middle" class="axl">średnia ocena regresji (test)</text>
+<text transform="translate(14 143.0) rotate(-90)" text-anchor="middle" class="axl">średnia (prace prywatne)</text>
+</svg></div>
+      <div class="canvas"><svg viewBox="0 0 380 300" role="img" aria-label="Metoda 8: 20 z 20 znanych poprawnie">
+<text x="48" y="16" class="ptitle">Metoda 8: 20 z 20 znanych poprawnie</text>
+<rect x="48" y="30" width="318" height="226" class="frame"/>
+<circle cx="144.3" cy="151.0" r="4" class="pc"/>
+<circle cx="237.9" cy="149.5" r="4" class="pc"/>
+<circle cx="188.1" cy="204.1" r="4" class="pc"/>
+<circle cx="205.2" cy="154.1" r="4" class="pc"/>
+<circle cx="220.4" cy="182.4" r="4" class="pc"/>
+<circle cx="331.0" cy="88.9" r="4" class="pc"/>
+<circle cx="281.7" cy="162.5" r="4" class="pc"/>
+<circle cx="272.9" cy="175.4" r="4" class="pc"/>
+<circle cx="138.3" cy="179.0" r="4" class="pc"/>
+<circle cx="168.7" cy="185.0" r="4" class="pc"/>
+<circle cx="194.6" cy="185.2" r="4" class="pc"/>
+<circle cx="172.4" cy="206.7" r="4" class="pc"/>
+<circle cx="241.1" cy="167.6" r="4" class="pc"/>
+<circle cx="212.5" cy="122.4" r="4" class="pc"/>
+<circle cx="138.8" cy="145.8" r="4" class="pc"/>
+<circle cx="177.5" cy="196.0" r="4" class="pc"/>
+<circle cx="264.6" cy="167.4" r="4" class="pc"/>
+<circle cx="206.5" cy="185.7" r="4" class="pc"/>
+<circle cx="167.4" cy="170.2" r="4" class="pc"/>
+<circle cx="219.0" cy="204.0" r="4" class="pc"/>
+<circle cx="168.7" cy="230.3" r="4" class="pc"/>
+<circle cx="106.5" cy="209.0" r="4" class="pc"/>
+<circle cx="154.5" cy="171.2" r="4" class="pc"/>
+<circle cx="128.7" cy="250.1" r="4" class="pc"/>
+<circle cx="166.0" cy="193.6" r="4" class="pc"/>
+<circle cx="139.7" cy="182.4" r="4" class="pc"/>
+<circle cx="257.7" cy="68.6" r="4" class="pc"/>
+<circle cx="94.5" cy="206.6" r="4" class="pc"/>
+<circle cx="176.1" cy="145.4" r="4" class="pc"/>
+<circle cx="151.2" cy="180.8" r="4" class="pc"/>
+<circle cx="249.4" cy="125.8" r="4" class="pc"/>
+<circle cx="212.1" cy="228.8" r="4" class="pc"/>
+<circle cx="142.5" cy="200.4" r="4" class="pc"/>
+<circle cx="58.1" cy="206.6" r="4" class="pc"/>
+<circle cx="287.7" cy="37.8" r="4" class="pc"/>
+<circle cx="190.4" cy="126.5" r="4" class="pc"/>
+<circle cx="132.8" cy="184.5" r="4" class="pc"/>
+<circle cx="245.7" cy="117.0" r="4" class="pc"/>
+<circle cx="166.9" cy="186.0" r="4" class="pc"/>
+<circle cx="107.5" cy="198.7" r="4" class="pc"/>
+<rect x="132.9" y="208.5" width="10" height="10" class="pb"/>
+<rect x="152.2" y="189.8" width="10" height="10" class="pb"/>
+<rect x="131.0" y="195.7" width="10" height="10" class="pb"/>
+<rect x="167.4" y="156.2" width="10" height="10" class="pb"/>
+<rect x="99.2" y="173.7" width="10" height="10" class="pb"/>
+<rect x="128.3" y="173.8" width="10" height="10" class="pb"/>
+<rect x="108.9" y="152.3" width="10" height="10" class="pb"/>
+<rect x="199.2" y="223.7" width="10" height="10" class="pb"/>
+<circle cx="298.3" cy="157.6" r="5.5" class="pa"/>
+<circle cx="307.0" cy="93.4" r="5.5" class="pa"/>
+<circle cx="223.1" cy="121.2" r="5.5" class="pa"/>
+<circle cx="273.8" cy="133.5" r="5.5" class="pa"/>
+<circle cx="266.5" cy="86.5" r="5.5" class="pa"/>
+<circle cx="322.7" cy="98.8" r="5.5" class="pa"/>
+<circle cx="296.9" cy="113.3" r="5.5" class="pa"/>
+<circle cx="261.8" cy="137.1" r="5.5" class="pa"/>
+<circle cx="350.3" cy="101.3" r="5.5" class="pa"/>
+<circle cx="354.0" cy="118.3" r="5.5" class="pa"/>
+<circle cx="317.6" cy="83.0" r="5.5" class="pa"/>
+<circle cx="261.4" cy="94.7" r="5.5" class="pa"/>
+<text x="207.0" y="288" text-anchor="middle" class="axl">BUMAS lepszy od Qwena: cały podpis</text>
+<text transform="translate(14 143.0) rotate(-90)" text-anchor="middle" class="axl">… tylko imiona i nazwy</text>
+</svg></div>
+    </div>
+    <figcaption>Prawdziwe dane: 60 fotografów, każdy punkt to jeden autor. Po lewej Metoda 6: znani okradzeni (koła) i czyści (kwadraty) się przenikają. Po prawej Metoda 8: obie grupy leżą osobno, a większość autorów C wyraźnie przy jednej z nich. Liczba niepewnych autorów C spadła z 18 do 6.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <span class="eyebrow">Metoda 9</span>
+  <h2>Zdjęcia z portali: jak bardzo model „chciałby się jeszcze uczyć”</h2>
+  <div class="prose" style="display:grid;gap:12px">
+    <p>Krótki podpis widziany raz to najsłabszy sygnał w całym zadaniu: AUC ok. 0,56, czyli niewiele lepiej niż losowo. Wyciskamy z niego trochę więcej na dwa sposoby. Pierwszy to <strong>norma gradientu</strong>, czyli siła, z jaką model chciałby zmienić swoje wagi, żeby lepiej przewidzieć ten podpis. Drugi to <strong>prostszy model</strong>: mocniej ograniczona regresja, potem skalibrowana.</p>
+  </div>
+  <figure>
+    <div class="canvas">
+<svg viewBox="0 0 860 220" role="img" aria-label="Zdjęcie z podpisem przechodzi przez BUMAS-mini, liczymy stratę i jeden krok wstecz bez zmiany wag; mierzymy wielkość gradientu w czterech miejscach">
+  <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <rect x="10" y="60" width="150" height="90" rx="8" class="node"/>
+  <rect x="24" y="74" width="46" height="36" rx="4" class="cellp"/>
+  <text x="80" y="90" class="lbl-s">zdjęcie</text>
+  <text x="24" y="132" class="lbl-s">+ podpis (~20 słów)</text>
+  <line x1="160" y1="105" x2="200" y2="105" class="edge" marker-end="url(#ar4)"/>
+  <rect x="202" y="30" width="330" height="150" rx="8" class="node-acc"/>
+  <text x="367" y="52" text-anchor="middle" class="lbl-b">BUMAS-mini</text>
+  <rect x="218" y="68" width="66" height="96" rx="6" class="node"/><text x="251" y="112" text-anchor="middle" class="lbl-s">łącznik</text><text x="251" y="128" text-anchor="middle" class="lbl-s">obrazu</text>
+  <rect x="294" y="68" width="66" height="96" rx="6" class="node"/><text x="327" y="112" text-anchor="middle" class="lbl-s">warstwy</text><text x="327" y="128" text-anchor="middle" class="lbl-s">1–4</text>
+  <rect x="370" y="68" width="66" height="96" rx="6" class="node"/><text x="403" y="112" text-anchor="middle" class="lbl-s">warstwy</text><text x="403" y="128" text-anchor="middle" class="lbl-s">13–16</text>
+  <rect x="446" y="68" width="74" height="96" rx="6" class="node"/><text x="483" y="112" text-anchor="middle" class="lbl-s">warstwy</text><text x="483" y="128" text-anchor="middle" class="lbl-s">25–28</text>
+  <line x1="532" y1="80" x2="590" y2="80" class="edge" marker-end="url(#ar4)"/>
+  <text x="596" y="84" class="lbl">strata podpisu</text>
+  <path d="M590,150 L540,150" class="edge-acc" marker-end="url(#ar4)"/>
+  <text x="596" y="146" class="lbl" style="fill:var(--accent)">krok wstecz</text>
+  <text x="596" y="164" class="lbl-s">wag nie zmieniamy, tylko mierzymy</text>
+  <text x="596" y="196" class="lbl-b">mały gradient → raczej widziany</text>
+  <text x="202" y="206" class="lbl-s">w każdym z 4 miejsc: log normy i norma względem straty = 8 nowych cech</text>
+</svg>
+    </div>
+    <figcaption>Szkic pomiaru. Najwięcej mówiła norma w pierwszych warstwach (AUC 0,595). W połączeniu z dawnymi cechami i mocną regularyzacją AUC zdjęć z portali wzrosło z 0,557 do 0,585.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <span class="eyebrow">Ewaluacja</span>
+  <h2>Pięć sposobów sprawdzania, od najtańszego do ostatecznego</h2>
+  <p class="prose">Tablica pokazuje wynik tylko na połowie testu i daje 15 zgłoszeń na dobę. Dlatego każdą zmianę najpierw sprawdzaliśmy lokalnie, a każdy sposób chronił przed innym błędem.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Sprawdzian</th><th>Jak działa</th><th>Przed czym chroni</th><th>Słabość</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Walidacja krzyżowa na known</strong></td><td>Model uczony na 4/5 danych ocenia pozostałą 1/5. Autor nigdy nie jest oceniany modelem, który widział jego prace</td><td>Przed uczeniem się na pamięć i przeciekiem przez autora</td><td>Mierzy jakość pojedynczego rekordu, a nie całego rankingu</td></tr>
+      <tr><td><strong>Werdykt „bez siebie”</strong></td><td>Każdego z 20 znanych fotografów (i innych znanych autorów) oceniamy tak, jakby był nieznany</td><td>Przed werdyktem, który tylko powtarza to, co już wie</td><td>Tylko 20 autorów w typie, więc pojedyncza pomyłka to 5%</td></tr>
+      <tr><td><strong>Symulator tablicy</strong></td><td>Losujemy prawdopodobne etykiety testu i liczymy wynik na losowej połowie, 400 razy</td><td>Przed niespodziankami na tablicy. Na 8 znanych zgłoszeniach mylił się średnio o 1,9 pkt (korelacja 0,991)</td><td>Wierzy modelowi, z którego losuje, dlatego liczyliśmy go w kilku „światach”</td></tr>
+      <tr><td><strong>Test odporności</strong></td><td>Posty i zdjęcia dostają prawdziwe etykiety z known. Kto jest ofiarą wśród autorów C, sprawdzamy w kilku scenariuszach, także niekorzystnych dla nowej metody</td><td>Przed zyskiem, który istnieje tylko w naszym własnym założeniu</td><td>Zakłada, że known i test są do siebie podobne</td></tr>
+      <tr><td><strong>Tablica</strong></td><td>Publiczny wynik na połowie testu</td><td>Ostateczna weryfikacja kierunku</td><td>Szum ±1–2 pkt, a druga połowa (prywatna) jest ukryta</td></tr>
+    </tbody>
+  </table></div>
+  <p class="prose muted">Przykład zgodności: dla Metody 8 symulator i test odporności przewidziały ok. +1 pkt względem Metody 6, a tablica pokazała +0,8 pkt.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Ocena</span>
+  <h2>Zalety i ograniczenia</h2>
+  <div class="cols">
+    <div class="box">
+      <h3>Zalety</h3>
+      <ul>
+        <li><strong>Zrozumiałe rozumowanie.</strong> Każdą decyzję o autorze da się pokazać na wykresie i wytłumaczyć.</li>
+        <li><strong>Uczciwie sprawdzone.</strong> Pięć niezależnych sprawdzianów, w tym oceny „bez siebie” i scenariusze niekorzystne dla nas.</li>
+        <li><strong>Tanie.</strong> GPU potrzebne jest tylko do policzenia cech (kilkanaście minut). Reszta działa na CPU w kilka minut.</li>
+        <li><strong>Powtarzalne.</strong> Notatnik Metody 9 odtworzył wysłane zgłoszenie z korelacją 1,0000.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Ograniczenia</h3>
+      <ul>
+        <li><strong>Zależy od budowy danych.</strong> Duży skok opiera się na tym, że teczka jest użyta cała albo wcale. W innym zadaniu ta reguła może nie obowiązywać.</li>
+        <li><strong>Wymaga modelu startowego.</strong> Porównanie działa, bo znamy Qwena, od którego zaczynał BUMAS.</li>
+        <li><strong>Pojedyncze rekordy są trudne.</strong> Posty mają AUC ok. 0,885, zdjęcia z portali tylko ok. 0,59. Tam traci się najwięcej punktów.</li>
+        <li><strong>Niepewność tablicy.</strong> Różnice poniżej 1–2 pkt (np. 0,858 → 0,859) są w granicach szumu.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">Czego próbowaliśmy bez skutku</span>
+  <h2>Ślepe uliczki też coś mówią</h2>
+  <ul class="prose">
+    <li><strong>Historia etykiet autora (Hybryda).</strong> 146 autorów ma w known tylko prace prywatne, więc model uznawał ich za czystych. Wynik spadł o 8 pkt.</li>
+    <li><strong>Osobny model drzewiasty dla fotografów (Metoda 4).</strong> Zawyżył im oceny, zajęli prawie 15% fałszywych alarmów i wypchnęli pewne trafienia tekstowe.</li>
+    <li><strong>Zamiana zdjęć (Metoda 7).</strong> 54 tys. par podpis–zdjęcie i brak zysku. Zdjęcie widziane raz nie zostawia mierzalnego śladu.</li>
+    <li><strong>Więcej cech dla postów.</strong> 19 cech liczonych słowo po słowie i modele nieliniowe: AUC 0,885 → 0,886, czyli bez zmian.</li>
+    <li><strong>Skróty w danych.</strong> Rozmiar pliku, wymiary, metadane zdjęć, długość i temat podpisu nie odróżniają użytych od nieużytych (AUC 0,49–0,51). Dane były podzielone czysto.</li>
+  </ul>
+</section>
+
+<section>
+  <span class="eyebrow">Podsumowanie</span>
+  <h2>Jak uzyskaliśmy skok</h2>
+  <ol class="prose">
+    <li><strong>Porównanie z modelem startowym</strong> (Qwen) dało solidny sygnał dla każdego rekordu: 0,66.</li>
+    <li><strong>Zrozumienie budowy danych</strong>, czyli prywatnej i opublikowanej części teczki, zamieniło 14 słabych sygnałów w jeden pewny werdykt o autorze: 0,85.</li>
+    <li><strong>Jedna skala prawdopodobieństwa</strong> dla wszystkich rekordów sprawiła, że budżet pomyłek wydajemy tam, gdzie się opłaca.</li>
+    <li><strong>Dopracowanie najsłabszych ogniw:</strong> imiona w podpisach fotografów i gradienty dla zdjęć z portali: 0,86.</li>
+  </ol>
+  <p class="prose muted">Notatniki: <span class="mono">rozwiazanie/metoda_1…9_*.ipynb</span>. Zgłoszenia i cechy: <span class="mono">rozwiazanie/wyniki_metoda_6…9/</span>.</p>
+</section>
+
+</div>

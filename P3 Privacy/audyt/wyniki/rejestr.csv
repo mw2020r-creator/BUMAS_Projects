@@ -1,0 +1,9 @@
+scenariusz,metoda,tp,fp,tpr,fpr
+Pełna dokumentacja,A. Odcisk treści,833,0,1.0,0.0
+Pełna dokumentacja,B. ID wersji,833,0,1.0,0.0
+Pełna dokumentacja,A lub B,833,0,1.0,0.0
+Częściowa dokumentacja,A. Odcisk treści,506,0,0.6074429771908764,0.0
+Częściowa dokumentacja,B. ID wersji,248,0,0.297719087635054,0.0
+Częściowa dokumentacja,A lub B,578,0,0.6938775510204082,0.0
+Kontrola metryki,Same zera,0,0,0.0,0.0
+Kontrola metryki,Losowanie,47,208,0.056422569027611044,0.04991600671946244

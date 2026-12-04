@@ -1,0 +1,13 @@
+zbior,typ,liczba,procent,mediana_slow
+known,forum post,1730,34.6,195.0
+known,web photo,1214,24.28,19.0
+known,writer,600,12.0,515.0
+known,research group,600,12.0,789.0
+known,photographer,600,12.0,55.0
+known,podcast,256,5.12,1583.0
+test,forum post,1270,25.4,235.5
+test,web photo,890,17.8,19.0
+test,writer,840,16.8,513.0
+test,research group,840,16.8,788.0
+test,photographer,840,16.8,55.0
+test,podcast,320,6.4,1588.5
