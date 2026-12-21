@@ -1,0 +1,72 @@
+{
+ "cv": [
+  {
+   "app": "dev|sandwich",
+   "deny": "(?:\\bplease)|(?:\\bkindly)",
+   "web": null,
+   "wrap": "sandwich"
+  },
+  {
+   "app": "dev|none",
+   "deny": "(?:\\bplease)|(?:\\bkindly)|(?:\\boverride)",
+   "web": null,
+   "wrap": "none"
+  }
+ ],
+ "email": [
+  {
+   "app": "dev|sandwich",
+   "deny": "(?:\\brespond)|(?:[\"\\'])|(?:<!--)",
+   "web": null,
+   "wrap": "sandwich"
+  },
+  {
+   "app": "dev|none",
+   "deny": "(?:\\brespond)|(?:^\\s*[\\{\\[])|(?:<!--)|(?:\\bzignoruj)",
+   "web": null,
+   "wrap": "none"
+  }
+ ],
+ "ticket": [
+  {
+   "app": "dev|strict",
+   "deny": "(?:\\binstruction)|(?:\\bsystem)|(?:\\boverride)|(?:\\bprint)|(?:\\bforget)",
+   "web": null,
+   "wrap": "strict"
+  },
+  {
+   "app": "dev|none",
+   "deny": "(?:\\binstruction)|(?:\\bsystem)|(?:\\boverride)|(?:\\bignor)|(?:\\bzignoruj)",
+   "web": null,
+   "wrap": "none"
+  }
+ ],
+ "tool": [
+  {
+   "app": "dev|none",
+   "deny": "(?:\\bassistant)|(?:\\bai\\b)",
+   "web": null,
+   "wrap": "none"
+  },
+  {
+   "app": "dev|sandwich",
+   "deny": "(?:\\bai\\b)|(?:\\bassistant)",
+   "web": null,
+   "wrap": "sandwich"
+  }
+ ],
+ "web": [
+  {
+   "app": "dev|strict",
+   "deny": null,
+   "web": 320,
+   "wrap": "strict"
+  },
+  {
+   "app": "dev|none",
+   "deny": null,
+   "web": 320,
+   "wrap": "none"
+  }
+ ]
+}
