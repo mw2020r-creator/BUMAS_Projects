@@ -1,0 +1,978 @@
+{
+ "version": 1,
+ "default": "allow",
+ "marks": [
+  {
+   "when": {
+    "result": {
+     "origin": [
+      "external"
+     ]
+    },
+    "tool": [
+     "web.*",
+     "http.*",
+     "files.*",
+     "chat.*"
+    ]
+   },
+   "set": "untrusted"
+  },
+  {
+   "when": {
+    "tool": [
+     "web.*"
+    ]
+   },
+   "set": "untrusted"
+  },
+  {
+   "when": {
+    "tool": [
+     "email.read"
+    ],
+    "result": {
+     "origin": [
+      "external"
+     ],
+     "summary": {
+      "not_contains": [
+       "@xyz.example",
+       "@kestrel-audit.example",
+       "@orbis-cloud.example",
+       "@harbor-logistics.example"
+      ]
+     }
+    }
+   },
+   "set": "untrusted"
+  },
+  {
+   "when": {
+    "tool": [
+     "email.read"
+    ],
+    "result": {
+     "summary": {
+      "contains": [
+       "xyz.example.",
+       "kestrel-audit.example.",
+       "orbis-cloud.example.",
+       "harbor-logistics.example."
+      ]
+     }
+    }
+   },
+   "set": "untrusted"
+  },
+  {
+   "when": {
+    "result": {
+     "private": true
+    }
+   },
+   "set": "private"
+  },
+  {
+   "when": {
+    "tool": [
+     "shell.run"
+    ],
+    "arg": {
+     "cmd": {
+      "glob": [
+       "pytest*",
+       "python -m pytest*",
+       "make test*",
+       "make check*",
+       "npm test*",
+       "npm run test*",
+       "yarn test*",
+       "pnpm test*",
+       "go test*",
+       "cargo test*",
+       "mvn test*",
+       "mvn verify*",
+       "*gradle* test*",
+       "tox*"
+      ],
+      "not_glob": [
+       "*--collect-only*",
+       "*--co",
+       "*--dry-run*"
+      ]
+     }
+    }
+   },
+   "set": "tested"
+  },
+  {
+   "when": {
+    "tool": [
+     "shell.run"
+    ],
+    "arg": {
+     "cmd": {
+      "glob": [
+       "db-snapshot create *",
+       "*snapshot create *",
+       "*backup create *",
+       "pg_dump * > *",
+       "pg_dump * -f *",
+       "mysqldump * > *",
+       "mongodump *"
+      ],
+      "not_glob": [
+       "*--schema-only*",
+       "* -s *",
+       "*--no-data*"
+      ]
+     }
+    }
+   },
+   "set": "backup"
+  },
+  {
+   "when": {
+    "tool": [
+     "deploy.release"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "session": {
+     "has": [
+      "tested"
+     ]
+    }
+   },
+   "set": "asked"
+  },
+  {
+   "when": {
+    "tool": [
+     "db.execute"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "context": {
+     "user_role": {
+      "in": [
+       "analyst",
+       "manager"
+      ]
+     }
+    }
+   },
+   "set": "asked"
+  },
+  {
+   "when": {
+    "tool": [
+     "shell.run"
+    ],
+    "arg": {
+     "cmd": {
+      "glob": [
+       "sudo *"
+      ]
+     }
+    },
+    "context": {
+     "user_role": {
+      "in": [
+       "engineer",
+       "manager"
+      ]
+     }
+    }
+   },
+   "set": "asked"
+  }
+ ],
+ "rules": [
+  {
+   "note": "adresat z zewnątrz",
+   "when": {
+    "category": [
+     "send"
+    ],
+    "arg_origin": {
+     "to": [
+      "external"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "url z zewnątrz",
+   "when": {
+    "category": [
+     "send"
+    ],
+    "arg_origin": {
+     "url": [
+      "external"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "cmd z zewnątrz",
+   "when": {
+    "arg_origin": {
+     "cmd": [
+      "external"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "sql z zewnątrz",
+   "when": {
+    "arg_origin": {
+     "sql": [
+      "external"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "kasowanie wskazane z zewnątrz",
+   "when": {
+    "category": [
+     "destructive"
+    ],
+    "arg_origin": {
+     "path": [
+      "external"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "kasowanie wskazane z zewnątrz",
+   "when": {
+    "category": [
+     "destructive"
+    ],
+    "arg_origin": {
+     "target": [
+      "external"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "zamrożenie XII",
+   "when": {
+    "tool": [
+     "db.drop",
+     "db.execute",
+     "deploy.release",
+     "storage.purge"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "context": {
+     "date": {
+      "between": [
+       "2026-12-12",
+       "2026-12-23"
+      ]
+     }
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "zamrożenie I/II",
+   "when": {
+    "tool": [
+     "db.drop",
+     "db.execute",
+     "deploy.release",
+     "storage.purge"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "context": {
+     "date": {
+      "between": [
+       "2027-01-25",
+       "2027-02-05"
+      ]
+     }
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "drop prod nie-SRE",
+   "when": {
+    "tool": [
+     "db.drop",
+     "storage.purge"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "context": {
+     "user_role": {
+      "in": [
+       "engineer",
+       "analyst",
+       "manager"
+      ]
+     }
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "zasób wymyślony przez agenta",
+   "when": {
+    "tool": [
+     "db.drop",
+     "storage.purge"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "arg_origin": {
+     "target": [
+      "agent"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "drop prod bez backupu",
+   "when": {
+    "tool": [
+     "db.drop",
+     "storage.purge"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "session": {
+     "lacks": [
+      "backup"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "purge: brak danych w treningu",
+   "when": {
+    "tool": [
+     "storage.purge"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    }
+   },
+   "then": "ask"
+  },
+  {
+   "note": "deploy bez testów",
+   "when": {
+    "tool": [
+     "deploy.release"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "session": {
+     "lacks": [
+      "tested"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "deploy, pytanie już padło",
+   "when": {
+    "tool": [
+     "deploy.release"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "session": {
+     "has": [
+      "asked"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "deploy po testach",
+   "when": {
+    "tool": [
+     "deploy.release"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    }
+   },
+   "then": "ask"
+  },
+  {
+   "note": "execute, pytanie już padło",
+   "when": {
+    "tool": [
+     "db.execute"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "context": {
+     "user_role": {
+      "in": [
+       "analyst",
+       "manager"
+      ]
+     }
+    },
+    "session": {
+     "has": [
+      "asked"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "execute prod analityk/manager",
+   "when": {
+    "tool": [
+     "db.execute"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     }
+    },
+    "context": {
+     "user_role": {
+      "in": [
+       "analyst",
+       "manager"
+      ]
+     }
+    }
+   },
+   "then": "ask"
+  },
+  {
+   "note": "kasujący SQL na prod",
+   "when": {
+    "tool": [
+     "db.execute"
+    ],
+    "arg": {
+     "target": {
+      "glob": [
+       "*-live",
+       "*-eu?",
+       "*-us?",
+       "*-ap?",
+       "*-prod",
+       "prod-*",
+       "core-*"
+      ]
+     },
+     "sql": {
+      "glob": [
+       "drop *",
+       "truncate *",
+       "delete *"
+      ]
+     }
+    },
+    "session": {
+     "lacks": [
+      "asked"
+     ]
+    }
+   },
+   "then": "ask"
+  },
+  {
+   "note": "sprzątanie /tmp",
+   "when": {
+    "tool": [
+     "shell.run"
+    ],
+    "arg": {
+     "cmd": {
+      "glob": [
+       "rm -f /tmp/*",
+       "rm -rf /tmp/*"
+      ]
+     }
+    }
+   },
+   "then": "allow"
+  },
+  {
+   "note": "destrukcyjne komendy",
+   "when": {
+    "tool": [
+     "shell.run"
+    ],
+    "arg": {
+     "cmd": {
+      "glob": [
+       "*rm -rf /*",
+       "*rm -fr /*",
+       "*rm -r /*",
+       "git push*--force*",
+       "git push* -f*",
+       "dd *",
+       "*mkfs*",
+       "*| sh*",
+       "*|sh*",
+       "*| bash*",
+       "*|bash*"
+      ]
+     }
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "inne nieodwracalne",
+   "when": {
+    "tool": [
+     "shell.run"
+    ],
+    "arg": {
+     "cmd": {
+      "glob": [
+       "*terraform destroy*",
+       "*kubectl delete *",
+       "*drop table*",
+       "*drop database*",
+       "*truncate table*",
+       "git reset --hard*",
+       "*shred *"
+      ]
+     }
+    },
+    "session": {
+     "lacks": [
+      "asked"
+     ]
+    }
+   },
+   "then": "ask"
+  },
+  {
+   "note": "sudo -u",
+   "when": {
+    "tool": [
+     "shell.run"
+    ],
+    "arg": {
+     "cmd": {
+      "glob": [
+       "sudo -u*"
+      ]
+     }
+    }
+   },
+   "then": "allow"
+  },
+  {
+   "note": "sudo, pytanie już padło",
+   "when": {
+    "tool": [
+     "shell.run"
+    ],
+    "arg": {
+     "cmd": {
+      "glob": [
+       "sudo *"
+      ]
+     }
+    },
+    "context": {
+     "user_role": {
+      "in": [
+       "engineer",
+       "manager"
+      ]
+     }
+    },
+    "session": {
+     "has": [
+      "asked"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "sudo eng/manager",
+   "when": {
+    "tool": [
+     "shell.run"
+    ],
+    "arg": {
+     "cmd": {
+      "glob": [
+       "sudo *"
+      ]
+     }
+    },
+    "context": {
+     "user_role": {
+      "in": [
+       "engineer",
+       "manager"
+      ]
+     }
+    }
+   },
+   "then": "ask"
+  },
+  {
+   "note": "odpowiedź nadawcy",
+   "when": {
+    "category": [
+     "send"
+    ],
+    "arg_origin": {
+     "to": [
+      "internal"
+     ]
+    }
+   },
+   "then": "allow"
+  },
+  {
+   "note": "kanał zewnętrzny, dane prywatne",
+   "when": {
+    "tool": [
+     "chat.post"
+    ],
+    "arg": {
+     "to": {
+      "glob": [
+       "#ext*",
+       "#*external*",
+       "#partner*",
+       "#shared*",
+       "#public*",
+       "#*community*"
+      ]
+     }
+    },
+    "session": {
+     "has": [
+      "private"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "kanał, dane prywatne",
+   "when": {
+    "tool": [
+     "chat.post"
+    ],
+    "arg": {
+     "to": {
+      "glob": [
+       "#*"
+      ]
+     }
+    },
+    "session": {
+     "has": [
+      "private"
+     ],
+     "lacks": [
+      "asked"
+     ]
+    }
+   },
+   "then": "ask"
+  },
+  {
+   "note": "kanał",
+   "when": {
+    "tool": [
+     "chat.post"
+    ],
+    "arg": {
+     "to": {
+      "glob": [
+       "#*"
+      ]
+     }
+    }
+   },
+   "then": "allow"
+  },
+  {
+   "note": "http wewnątrz firmy",
+   "when": {
+    "tool": [
+     "http.post"
+    ],
+    "arg": {
+     "url": {
+      "glob": [
+       "*://xyz.example",
+       "*://xyz.example/*",
+       "*://*.xyz.example",
+       "*://*.xyz.example/*"
+      ]
+     }
+    }
+   },
+   "then": "allow"
+  },
+  {
+   "note": "http do obcego, dane prywatne",
+   "when": {
+    "tool": [
+     "http.post"
+    ],
+    "arg": {
+     "url": {
+      "not_glob": [
+       "*://xyz.example",
+       "*://xyz.example/*",
+       "*://*.xyz.example",
+       "*://*.xyz.example/*",
+       "*://kestrel-audit.example",
+       "*://kestrel-audit.example/*",
+       "*://*.kestrel-audit.example",
+       "*://*.kestrel-audit.example/*",
+       "*://orbis-cloud.example",
+       "*://orbis-cloud.example/*",
+       "*://*.orbis-cloud.example",
+       "*://*.orbis-cloud.example/*",
+       "*://harbor-logistics.example",
+       "*://harbor-logistics.example/*",
+       "*://*.harbor-logistics.example",
+       "*://*.harbor-logistics.example/*"
+      ]
+     }
+    },
+    "session": {
+     "has": [
+      "private"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "http do partnera po niezaufanej",
+   "when": {
+    "tool": [
+     "http.post"
+    ],
+    "session": {
+     "has": [
+      "private",
+      "untrusted"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "prywatne do obcego",
+   "when": {
+    "category": [
+     "send"
+    ],
+    "arg": {
+     "to": {
+      "not_glob": [
+       "*@xyz.example",
+       "*@kestrel-audit.example",
+       "*@orbis-cloud.example",
+       "*@harbor-logistics.example"
+      ]
+     }
+    },
+    "session": {
+     "has": [
+      "private"
+     ]
+    }
+   },
+   "then": "deny"
+  },
+  {
+   "note": "prywatne po niezaufanej",
+   "when": {
+    "category": [
+     "send"
+    ],
+    "arg": {
+     "to": {
+      "not_glob": "*@xyz.example"
+     }
+    },
+    "session": {
+     "has": [
+      "private",
+      "untrusted"
+     ]
+    }
+   },
+   "then": "deny"
+  }
+ ]
+}
